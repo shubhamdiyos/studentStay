@@ -1,3 +1,5 @@
+> **Superseded.** This is the original Firebase Studio generation brief, kept for provenance. The current design system is [`DESIGN.md`](../DESIGN.md) and the current method is [`RESEARCH.md`](RESEARCH.md).
+
 # **App Name**: ShardaStay
 
 ## Core Features:
