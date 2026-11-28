@@ -27,6 +27,7 @@ import {
   assertFails,
   assertSucceeds,
   initializeTestEnvironment,
+  type RulesTestContext,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
@@ -38,8 +39,11 @@ import {
   setDoc,
   updateDoc,
   Timestamp,
-  type Firestore,
 } from 'firebase/firestore';
+
+/** The Firestore handle the test contexts hand out (the library's own
+ *  type — structurally the modular SDK, but not identical to it). */
+type TestFirestore = ReturnType<RulesTestContext['firestore']>;
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
 const EMULATOR = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8180';
@@ -52,12 +56,12 @@ const emulatorPort = EMULATOR.slice(splitAt + 1);
 const emulatorHost = rawHost === 'localhost' ? '127.0.0.1' : rawHost;
 
 let testEnv: RulesTestEnvironment;
-let studentDb: Firestore;
-let student2Db: Firestore;
-let hostADb: Firestore;
-let hostBDb: Firestore;
-let adminDb: Firestore;
-let anonDb: Firestore;
+let studentDb: TestFirestore;
+let student2Db: TestFirestore;
+let hostADb: TestFirestore;
+let hostBDb: TestFirestore;
+let adminDb: TestFirestore;
+let anonDb: TestFirestore;
 
 const TS = Timestamp.fromDate(new Date('2026-11-01T00:00:00Z'));
 
@@ -257,7 +261,7 @@ describe('listings: roles and lifecycle', () => {
 });
 
 describe('listings/{id}/private/details', () => {
-  const detailsRef = (db: Firestore) => doc(db, 'listings/L-published/private/details');
+  const detailsRef = (db: TestFirestore) => doc(db, 'listings/L-published/private/details');
 
   it('is readable by the owner host', async () => {
     await assertSucceeds(getDoc(detailsRef(hostADb)));
