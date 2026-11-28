@@ -1,0 +1,42 @@
+import {
+  AirVent,
+  Bath,
+  BedDouble,
+  BookOpen,
+  Car,
+  CookingPot,
+  Dumbbell,
+  PlugZap,
+  Refrigerator,
+  ShieldCheck,
+  ShowerHead,
+  Sparkles,
+  Sun,
+  Tv,
+  UtensilsCrossed,
+  WashingMachine,
+  Wifi,
+  type LucideIcon,
+} from 'lucide-react';
+
+/** One icon per canonical amenity id, drawn from a single library at a
+ *  single stroke weight (Lucide, 1.5px at card sizes). */
+export const amenityIcons: Record<string, LucideIcon> = {
+  wifi: Wifi,
+  food: UtensilsCrossed,
+  ac: AirVent,
+  laundry: WashingMachine,
+  'power backup': PlugZap,
+  housekeeping: Sparkles,
+  gym: Dumbbell,
+  parking: Car,
+  'attached bathroom': Bath,
+  kitchen: CookingPot,
+  'study desk': BookOpen,
+  cctv: ShieldCheck,
+  'hot water': ShowerHead,
+  tv: Tv,
+  balcony: Sun,
+  fridge: Refrigerator,
+  wardrobe: BedDouble,
+};

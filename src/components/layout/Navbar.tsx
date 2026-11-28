@@ -2,7 +2,7 @@
 "use client";
 
 import Link from 'next/link';
-import { Menu, Home, MapPin, MessageSquare, LogIn, Building2, Heart, LogOut, UserCircle } from 'lucide-react';
+import { Menu, Home, MapPin, MessageSquare, LogIn, Building2, Heart, LogOut, UserCircle, UsersRound, Scale } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger, SheetClose } from '@/components/ui/sheet'; // Added SheetClose
 import { ThemeToggle } from './ThemeToggle';
@@ -28,8 +28,10 @@ import { Skeleton } from '@/components/ui/skeleton'; // Import Skeleton for load
 const navItems = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/map', label: 'Map', icon: MapPin },
+  { href: '/roommates', label: 'Roommates', icon: UsersRound },
+  { href: '/compare', label: 'Compare', icon: Scale },
   { href: '/chat', label: 'Chat', icon: MessageSquare },
-  { href: '/favorites', label: 'Favorites', icon: Heart },
+  { href: '/favorites', label: 'Favourites', icon: Heart },
 ];
 
 export default function Navbar() {
@@ -134,11 +136,15 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/50 bg-background/80 backdrop-blur-lg supports-[backdrop-filter]:bg-background/60">
+    <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
       <div className="container flex h-16 items-center justify-between px-4">
-        <Link href="/" className="flex items-center gap-2 text-xl font-bold text-primary hover:opacity-90 transition-opacity">
-          <Building2 className="h-7 w-7 text-accent" />
-          StudentStay
+        <Link href="/" className="flex items-center gap-2.5 hover:opacity-90 transition-opacity">
+          <span className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground">
+            <Building2 className="h-5 w-5" />
+          </span>
+          <span className="font-display text-[1.55rem] font-semibold tracking-tight text-foreground">
+            StudentStay<span className="text-accent">.</span>
+          </span>
         </Link>
 
         <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
@@ -149,7 +155,7 @@ export default function Navbar() {
               className={cn(
                 "transition-colors hover:text-primary pb-1 border-b-2",
                 pathname === item.href
-                  ? "text-primary border-primary font-semibold"
+                  ? "text-primary border-accent font-semibold"
                   : "text-muted-foreground border-transparent"
               )}
             >
@@ -165,7 +171,7 @@ export default function Navbar() {
             { (!isInitialized || loading) && <Skeleton className="h-9 w-24 rounded-md" /> }
             { isInitialized && !loading && !user && (
               <Link href="/login">
-                <Button variant="outline" className="border-primary/50 text-primary hover:bg-primary/10">
+                <Button>
                   <LogIn className="mr-2 h-4 w-4" /> Login
                 </Button>
               </Link>
@@ -217,9 +223,13 @@ export default function Navbar() {
             <SheetContent side="right" className="bg-card border-l border-border/50 w-[250px]">
               <nav className="grid gap-2 text-lg font-medium mt-8"> {/* Reduced gap and margin */}
                  <SheetClose asChild>
-                     <Link href="/" className="flex items-center gap-2 text-xl font-bold text-primary mb-4 px-2.5">
-                       <Building2 className="h-7 w-7 text-accent" />
-                       StudentStay
+                     <Link href="/" className="flex items-center gap-2.5 mb-4 px-2.5">
+                       <span className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                         <Building2 className="h-5 w-5" />
+                       </span>
+                       <span className="font-display text-2xl font-semibold tracking-tight text-foreground">
+                         StudentStay<span className="text-accent">.</span>
+                       </span>
                      </Link>
                  </SheetClose>
                 {navItems.map((item) => (

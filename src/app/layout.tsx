@@ -1,26 +1,36 @@
-
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { Newsreader, Public_Sans, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import { Toaster } from '@/components/ui/toaster';
-import { AuthProvider } from '@/contexts/AuthContext'; // Import AuthProvider
+import { AuthProvider } from '@/contexts/AuthContext';
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
+// Display voice: Newsreader — an editorial serif with the warmth of print.
+const fontDisplay = Newsreader({
+  variable: '--font-display',
+  subsets: ['latin'],
+  style: ['normal', 'italic'],
+});
+
+// UI and body voice: Public Sans — a clear, civic grotesque.
+const fontSans = Public_Sans({
+  variable: '--font-sans',
   subsets: ['latin'],
 });
 
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
+// Figures (prices, distances, scores): IBM Plex Mono, tabular by nature.
+const fontMono = IBM_Plex_Mono({
+  variable: '--font-mono',
   subsets: ['latin'],
+  weight: ['400', '500', '600'],
 });
 
 export const metadata: Metadata = {
-  title: 'StudentStay - Your Ideal Student Housing',
-  description: 'Find the best PGs, flats, and rooms with AI-powered search using StudentStay.',
+  title: 'StudentStay — Student housing near Sharda University',
+  description:
+    'Find PGs, hostels, rooms and flats near Sharda University, Greater Noida — ranked by a transparent scoring engine, with roommate compatibility matching.',
 };
 
 export default function RootLayout({
@@ -30,11 +40,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased flex flex-col min-h-screen bg-background`}>
-        <AuthProvider> {/* Wrap ThemeProvider and children with AuthProvider */}
+      <body
+        className={`${fontDisplay.variable} ${fontSans.variable} ${fontMono.variable} antialiased flex flex-col min-h-screen bg-background`}
+      >
+        <AuthProvider>
           <ThemeProvider
             attribute="class"
-            defaultTheme="dark" 
+            defaultTheme="light"
             enableSystem
             disableTransitionOnChange
           >
