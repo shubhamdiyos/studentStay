@@ -54,9 +54,9 @@ const U = [
   'https://images.unsplash.com/photo-1493809842364-78817add7ffb?q=80&w=1600&auto=format&fit=crop',
   'https://images.unsplash.com/photo-1596224960249-be974914f8fd?q=80&w=1600&auto=format&fit=crop',
   'https://images.unsplash.com/photo-1568605114967-8130f3a36994?q=80&w=1600&auto=format&fit=crop',
-  'https://images.unsplash.com/photo-1592229505726-a92a2461e759?q=80&w=1600&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?q=80&w=1600&auto=format&fit=crop',
   'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?q=80&w=1600&auto=format&fit=crop',
-  'https://images.unsplash.com/photo-1623921333970-f0f9e139d71a?q=80&w=1600&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?q=80&w=1600&auto=format&fit=crop',
 ];
 
 type Seed = Omit<Property, 'distanceToCampusKm' | 'reviews'> & { reviews?: PropertyReview[] };

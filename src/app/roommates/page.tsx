@@ -2,7 +2,7 @@
 "use client";
 
 import { useMemo, useState } from 'react';
-import Image from 'next/image';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 import { mockRoommates } from '@/lib/mock-data';
@@ -172,13 +172,12 @@ export default function RoommatesPage() {
           {results.map(({ profile, score, factors }) => (
             <article key={profile.id} className="flex flex-col rounded-lg border border-border bg-card p-5 shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_10px_28px_-14px_hsl(var(--foreground)/0.2)] sm:p-6">
               <div className="flex items-start gap-4">
-                <Image
-                  src={profile.avatarUrl}
-                  alt={profile.name}
-                  width={64}
-                  height={64}
-                  className="h-16 w-16 rounded-full border border-border object-cover"
-                />
+                <Avatar className="h-16 w-16 border border-border">
+                  <AvatarImage src={profile.avatarUrl} alt={profile.name} />
+                  <AvatarFallback className="bg-secondary font-display text-lg font-semibold text-secondary-foreground">
+                    {profile.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
                 <div className="min-w-0 flex-1">
                   <h3 className="font-display text-xl font-semibold leading-snug">{profile.name}</h3>
                   <p className="text-sm text-muted-foreground">
