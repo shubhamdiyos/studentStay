@@ -13,7 +13,6 @@ import { Label } from "@/components/ui/label";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form"; // Import Form components
 import { Mail, Lock, Building2, Loader2 } from 'lucide-react';
 import Link from "next/link";
-import { cn } from "@/lib/utils";
 // Use the mocked auth functions
 import { signInWithEmail, signInWithGoogle } from "@/lib/firebase/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -96,17 +95,13 @@ export default function LoginForm() {
 
 
   return (
-    <Card className="w-full shadow-xl bg-card border border-border/50">
-      <CardHeader className="text-center pt-8 pb-4 bg-secondary/20">
-        <div className="inline-block mx-auto mb-4 p-3 bg-primary/10 rounded-full border border-primary/20">
-            <Building2 className="h-10 w-10 text-accent" />
+    <Card className="w-full bg-card border border-border shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_16px_36px_-16px_hsl(var(--foreground)/0.28)]">
+      <CardHeader className="text-center pt-8 pb-4">
+        <div className="inline-flex mx-auto mb-4 p-3 bg-primary rounded-lg">
+            <Building2 className="h-8 w-8 text-primary-foreground" />
         </div>
-        <CardTitle className={cn(
-          "text-3xl font-bold text-foreground",
-          "bg-gradient-to-r from-primary via-accent to-accent",
-          "text-transparent bg-clip-text"
-         )}>
-           Welcome Back!
+        <CardTitle className="font-display text-3xl font-semibold text-foreground">
+           Welcome back
          </CardTitle>
         <CardDescription className="text-muted-foreground text-sm">Sign in to access your StudentStay account.</CardDescription>
       </CardHeader>
@@ -121,7 +116,7 @@ export default function LoginForm() {
                   <Label htmlFor="email-login" className="text-foreground">Email Address</Label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input id="email-login" type="email" placeholder="test@example.com" {...field} className="pl-10 bg-input border-border focus:border-ring focus:ring-ring" />
+                    <Input id="email-login" type="email" placeholder="test@example.com" {...field} className="pl-10 bg-background" />
                   </div>
                   <FormMessage />
                 </FormItem>
@@ -135,16 +130,16 @@ export default function LoginForm() {
                   <Label htmlFor="password-login">Password</Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input id="password-login" type="password" placeholder="password" {...field} className="pl-10 bg-input border-border focus:border-ring focus:ring-ring" />
+                    <Input id="password-login" type="password" placeholder="password" {...field} className="pl-10 bg-background" />
                   </div>
                   <FormMessage />
                    <div className="text-right">
-                    <Link href="#" className="text-sm text-accent hover:text-accent/80 transition-colors">Forgot password?</Link>
+                    <Link href="#" className="text-sm text-primary hover:text-primary/80 transition-colors">Forgot password?</Link>
                   </div>
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full text-base py-3 bg-accent text-accent-foreground hover:bg-accent/90" disabled={isLoading}>
+            <Button type="submit" className="w-full text-base py-3" disabled={isLoading}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Sign In
             </Button>
@@ -169,7 +164,7 @@ export default function LoginForm() {
       </CardContent>
       <CardFooter className="justify-center pb-8 pt-4">
         <p className="text-sm text-muted-foreground">
-           Don&apos;t have an account? <Link href="/signup" className="font-semibold text-accent hover:text-accent/80 transition-colors">Sign up</Link>
+           Don&apos;t have an account? <Link href="/signup" className="font-semibold text-primary hover:text-primary/80 transition-colors">Sign up</Link>
         </p>
       </CardFooter>
     </Card>
