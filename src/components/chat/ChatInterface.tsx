@@ -202,7 +202,7 @@ export default function ChatInterface() {
       {/* Contacts List */}
       <div className="w-1/3 border-r border-border/50 bg-background flex flex-col">
         <div className="p-4 border-b border-border/50">
-          <Input placeholder="Search contacts..." className="bg-input border-border focus:border-ring focus:ring-ring" />
+          <Input placeholder="Search contacts..." className="bg-background" />
         </div>
         <ScrollArea className="flex-1">
            {contacts.length === 0 && (
@@ -273,7 +273,7 @@ export default function ChatInterface() {
                        msg.sender === 'System' && 'bg-muted text-muted-foreground italic text-center w-full max-w-none shadow-none border-none' 
                     )}>
                     {msg.sender !== 'You' && msg.sender !== 'System' && (
-                      <p className={cn("text-xs font-semibold mb-1", msg.isOwn ? 'text-primary-foreground/80' : 'text-accent')}>{msg.sender}</p> 
+                      <p className={cn("text-xs font-semibold mb-1", msg.isOwn ? 'text-primary-foreground/80' : 'text-primary')}>{msg.sender}</p> 
                     )}
                     <p>{msg.text}</p>
                      {msg.sender !== 'System' && (
@@ -300,7 +300,7 @@ export default function ChatInterface() {
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
                   placeholder="Type your message..."
-                  className="flex-1 bg-input border-border focus:border-ring focus:ring-ring"
+                  className="flex-1 bg-background"
                   aria-label="Chat message input"
                 />
                 <Button type="submit" size="icon" aria-label="Send message" className="bg-accent text-accent-foreground hover:bg-accent/90">

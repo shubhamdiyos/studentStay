@@ -13,7 +13,6 @@ import { Label } from "@/components/ui/label";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { UserPlus, Mail, Lock, Loader2 } from 'lucide-react';
 import Link from "next/link";
-import { cn } from "@/lib/utils";
 // Use the mocked auth functions
 import { signUpWithEmail, signInWithGoogle } from "@/lib/firebase/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -99,17 +98,13 @@ export default function SignupForm() {
   };
 
   return (
-    <Card className="w-full shadow-xl bg-card border border-border/50">
-      <CardHeader className="text-center pt-8 pb-4 bg-secondary/20">
-        <div className="inline-block mx-auto mb-4 p-3 bg-primary/10 rounded-full border border-primary/20">
-            <UserPlus className="h-10 w-10 text-accent" />
+    <Card className="w-full bg-card border border-border shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_16px_36px_-16px_hsl(var(--foreground)/0.28)]">
+      <CardHeader className="text-center pt-8 pb-4">
+        <div className="inline-flex mx-auto mb-4 p-3 bg-primary rounded-lg">
+            <UserPlus className="h-8 w-8 text-primary-foreground" />
         </div>
-        <CardTitle className={cn(
-          "text-3xl font-bold text-foreground",
-          "bg-gradient-to-r from-primary via-accent to-accent",
-          "text-transparent bg-clip-text"
-         )}>
-           Create Account
+        <CardTitle className="font-display text-3xl font-semibold text-foreground">
+           Create your account
          </CardTitle>
         <CardDescription className="text-muted-foreground text-sm">Join StudentStay to find your perfect accommodation.</CardDescription>
       </CardHeader>
@@ -122,7 +117,7 @@ export default function SignupForm() {
               render={({ field }) => (
                 <FormItem>
                   <Label htmlFor="name-signup" className="text-foreground">Full Name</Label>
-                  <Input id="name-signup" placeholder="Your Name" {...field} className="bg-input border-border focus:border-ring focus:ring-ring" />
+                  <Input id="name-signup" placeholder="Your Name" {...field} className="bg-background" />
                   <FormMessage />
                 </FormItem>
               )}
@@ -135,7 +130,7 @@ export default function SignupForm() {
                   <Label htmlFor="email-signup" className="text-foreground">Email Address</Label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input id="email-signup" type="email" placeholder="you@example.com" {...field} className="pl-10 bg-input border-border focus:border-ring focus:ring-ring" />
+                    <Input id="email-signup" type="email" placeholder="you@example.com" {...field} className="pl-10 bg-background" />
                   </div>
                   <FormMessage />
                 </FormItem>
@@ -149,7 +144,7 @@ export default function SignupForm() {
                   <Label htmlFor="password-signup">Password</Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input id="password-signup" type="password" placeholder="••••••••" {...field} className="pl-10 bg-input border-border focus:border-ring focus:ring-ring" />
+                    <Input id="password-signup" type="password" placeholder="••••••••" {...field} className="pl-10 bg-background" />
                   </div>
                   <FormMessage />
                 </FormItem>
@@ -163,13 +158,13 @@ export default function SignupForm() {
                   <Label htmlFor="confirmPassword-signup">Confirm Password</Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input id="confirmPassword-signup" type="password" placeholder="••••••••" {...field} className="pl-10 bg-input border-border focus:border-ring focus:ring-ring" />
+                    <Input id="confirmPassword-signup" type="password" placeholder="••••••••" {...field} className="pl-10 bg-background" />
                   </div>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full text-base py-3 bg-accent text-accent-foreground hover:bg-accent/90" disabled={isLoading}>
+            <Button type="submit" className="w-full text-base py-3" disabled={isLoading}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Sign Up
             </Button>
@@ -194,7 +189,7 @@ export default function SignupForm() {
       </CardContent>
       <CardFooter className="justify-center pb-8 pt-4">
         <p className="text-sm text-muted-foreground">
-           Already have an account? <Link href="/login" className="font-semibold text-accent hover:text-accent/80 transition-colors">Sign in</Link>
+           Already have an account? <Link href="/login" className="font-semibold text-primary hover:text-primary/80 transition-colors">Sign in</Link>
         </p>
       </CardFooter>
     </Card>
