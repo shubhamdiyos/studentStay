@@ -1,74 +1,67 @@
 'use server';
 /**
- * @fileOverview Provides AI-powered property recommendations.
+ * @fileOverview Property recommendations, backed by the deterministic
+ * ranking engine (src/lib/ranking.ts).
  *
- * - getRecommendations - A function that returns a list of recommended accommodation details.
- * - RecommendationInput - The input type (currently empty, placeholder for future personalization).
- * - RecommendationOutput - The output type, listing recommended accommodations.
+ * Earlier versions of this flow returned a fixed slice of the dataset and
+ * labelled it "AI recommendations". That was not defensible: the flow now
+ * runs the published ranking pipeline — hard constraints, then the weighted
+ * score (budget fit, distance decay, amenity overlap, Bayesian rating,
+ * verified boost) — against a default student profile, and returns the top
+ * results with their real scores. The flow remains a Genkit flow so it can
+ * be inspected in the Genkit developer UI like the semantic-search flow.
  */
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { mockProperties } from '@/lib/mock-data'; // Import mock data
-import type { Property } from '@/lib/types'; // Import Property type
+import { mockProperties } from '@/lib/mock-data';
+import { rankProperties } from '@/lib/ranking';
 
-// Define the input schema (currently empty, can be expanded later for personalization)
-const RecommendationInputSchema = z.object({});
+const RecommendationInputSchema = z.object({
+  budgetMax: z.number().optional().describe('Budget ceiling in INR per month.'),
+  preferredAmenities: z.array(z.string()).optional().describe('Amenities the student cares about.'),
+});
 export type RecommendationInput = z.infer<typeof RecommendationInputSchema>;
 
-// Reuse the AccommodationDetails schema from semantic-search for consistency
-const AccommodationDetailsSchema = z.object({
-  id: z.string().describe('Unique identifier for the accommodation.'),
-  title: z.string().describe('Title of the accommodation listing.'),
-  description: z.string().describe('Detailed description of the accommodation.'),
-  amenities: z.array(z.string()).describe('List of amenities offered.'),
-  price: z.number().describe('Price per night or month.'),
-  location: z
-    .string()
-    .describe('General location of the accommodation (e.g., near Sharda University).'),
-  photoDataUri: z
-    .string()
-    .describe(
-      "A photo of the accommodation, as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'."
-    ),
-});
-
-// Define the output schema for recommendations
-const RecommendationOutputSchema = z.array(AccommodationDetailsSchema);
+const RecommendationOutputSchema = z.array(
+  z.object({
+    id: z.string(),
+    title: z.string(),
+    description: z.string(),
+    amenities: z.array(z.string()),
+    price: z.number(),
+    location: z.string(),
+    photoDataUri: z.string(),
+    matchScore: z.number().describe('Deterministic ranking score, 0-100.'),
+  }),
+);
 export type RecommendationOutput = z.infer<typeof RecommendationOutputSchema>;
 
-// Exported function to get recommendations.
 export async function getRecommendations(input?: RecommendationInput): Promise<RecommendationOutput> {
-  // Currently, this flow returns a fixed subset of mock data.
-  // In a real application, this could involve LLM calls, user history, etc.
-  return recommendPropertiesFlow(input || {});
+  return recommendPropertiesFlow(input ?? {});
 }
 
-// Define the Genkit flow for recommendations.
-// This version directly uses mock data instead of a complex prompt.
 const recommendPropertiesFlow = ai.defineFlow(
   {
     name: 'recommendPropertiesFlow',
     inputSchema: RecommendationInputSchema,
     outputSchema: RecommendationOutputSchema,
   },
-  async (input) => {
-    // Simulate recommendation logic: Return the first 4 mock properties as recommendations
-    const recommendedMockProperties = mockProperties.slice(0, 4);
+  async input => {
+    const ranked = rankProperties(mockProperties, {
+      budgetMax: input.budgetMax ?? 12000,
+      preferredAmenities: input.preferredAmenities ?? ['wifi', 'food', 'study desk', 'power backup'],
+    }).slice(0, 8);
 
-    // Format the mock data to match the output schema
-    const recommendations: RecommendationOutput = recommendedMockProperties.map((prop: Property) => ({
-      id: prop.id,
-      title: prop.title,
-      description: prop.description,
-      amenities: prop.amenities,
-      price: prop.price,
-      location: prop.location.address, // Use address string for location
-      // Assuming photos[0] exists and is a URL. In a real scenario, you might need to convert URLs to data URIs if the schema strictly requires it.
-      // For simplicity here, we'll keep the picsum URL. If the schema *must* be a data URI, conversion logic would be needed.
-      photoDataUri: prop.photos[0],
+    return ranked.map(r => ({
+      id: r.property.id,
+      title: r.property.title,
+      description: r.property.description,
+      amenities: r.property.amenities,
+      price: r.property.price,
+      location: r.property.location.address,
+      photoDataUri: r.property.photos[0],
+      matchScore: Math.round(r.score * 100),
     }));
-
-    return recommendations;
-  }
+  },
 );

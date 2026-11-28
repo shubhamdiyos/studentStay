@@ -17,24 +17,24 @@ export default function TestimonialCard({ quote, author, detail, avatarSeed, cla
   
   return (
     <Card className={cn(
-        "bg-card/80 border-border/50 shadow-lg flex flex-col h-full backdrop-blur-sm hover:shadow-primary/15 transition-shadow",
+        "bg-card border-border shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_10px_28px_-14px_hsl(var(--foreground)/0.2)] flex flex-col h-full",
         className
     )}>
       <CardHeader className="pb-3">
-        <Quote className="h-8 w-8 text-primary/70 mb-2" />
+        <Quote className="h-7 w-7 text-accent mb-1" />
       </CardHeader>
       <CardContent className="flex-grow">
-        <p className="text-base italic text-foreground/90 leading-relaxed">"{quote}"</p>
+        <p className="font-display text-lg italic text-foreground leading-relaxed">&ldquo;{quote}&rdquo;</p>
       </CardContent>
-      <CardFooter className="pt-4 mt-auto border-t border-border/30">
+      <CardFooter className="pt-4 mt-auto border-t border-dashed border-border">
         <div className="flex items-center gap-3 w-full">
-          <Avatar className="h-11 w-11 border-2 border-primary/50">
-            <AvatarImage 
-              src={avatarSeed ? `https://picsum.photos/seed/${avatarSeed}/80/80` : undefined} 
-              alt={author} 
-              data-ai-hint="person portrait" 
+          <Avatar className="h-11 w-11 border border-border">
+            <AvatarImage
+              src={avatarSeed ? `https://picsum.photos/seed/${avatarSeed}/80/80` : undefined}
+              alt={author}
+              data-ai-hint="person portrait"
             />
-            <AvatarFallback className="bg-primary/20 text-primary font-semibold">{authorInitials}</AvatarFallback>
+            <AvatarFallback className="bg-secondary text-secondary-foreground font-semibold">{authorInitials}</AvatarFallback>
           </Avatar>
           <div className="text-sm">
             <p className="font-semibold text-foreground">{author}</p>

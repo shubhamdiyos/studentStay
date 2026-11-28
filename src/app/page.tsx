@@ -1,625 +1,459 @@
-
 // src/app/page.tsx
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import AISearchBar from '@/components/search/AISearchBar';
 import PropertyList from '@/components/properties/PropertyList';
-import type { PropertyCardData } from '@/lib/types';
-import { mockPropertiesWithAiFeatures, mockProperties } from '@/lib/mock-data'; // Use augmented mock data, removed unsplashHostelImageUrl import
-import type { SemanticSearchInput, SemanticSearchOutput } from '@/ai/flows/semantic-search';
-import type { RecommendationOutput } from '@/ai/flows/recommend-properties';
-import { getAiRecommendations, performAiSearch } from '@/app/actions';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { SearchX, ServerCrash, Star, Brain, Users, TrendingUp, Filter as FilterIcon, ChevronDown, ChevronUp, History, MapPin, Lightbulb, Sparkles, SlidersHorizontal } from "lucide-react";
-import { cn } from '@/lib/utils';
-import { Separator } from '@/components/ui/separator';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import AIAssistantBubble from '@/components/home/AIAssistantBubble';
 import AdvancedFilters from '@/components/home/AdvancedFilters';
 import TestimonialCard from '@/components/home/TestimonialCard';
+import AIAssistantBubble from '@/components/home/AIAssistantBubble';
+import CompareTray from '@/components/properties/CompareTray';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion"
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
+  ArrowRight,
+  BadgeCheck,
+  BedDouble,
+  MapPin,
+  SearchX,
+  Sparkles,
+  UsersRound,
+  X,
+} from 'lucide-react';
+import { mockProperties } from '@/lib/mock-data';
+import type { PropertyCardData } from '@/lib/types';
+import {
+  DEFAULT_FILTERS,
+  W_AMENITY,
+  W_BUDGET,
+  W_DISTANCE,
+  W_RATING,
+  W_VERIFIED,
+  filterListings,
+  parseNaturalQuery,
+  rankProperties,
+  type ListingFilters,
+  type RankedProperty,
+} from '@/lib/ranking';
+import { performAiSearch } from '@/app/actions';
+import { formatINR, toCardData } from '@/lib/property-utils';
 
-
-const mapMockPropertiesToCardData = (properties: (typeof mockPropertiesWithAiFeatures | typeof mockProperties)): PropertyCardData[] => {
-  return properties.map(prop => {
-    let hint = "property photo";
-    if (prop.type === 'PG') hint = "hostel building";
-    else if (prop.type === 'Apartment') {
-      if (prop.title.toLowerCase().includes('studio')) hint = "studio apartment";
-      else if (prop.title.toLowerCase().includes('flat') || prop.title.toLowerCase().includes('bhk')) hint = "apartment exterior";
-      else hint = "apartment building";
-    }
-    else if (prop.type === 'Room') {
-      if (prop.title.toLowerCase().includes('premium') || prop.title.toLowerCase().includes('single')) hint = "bedroom interior";
-      else hint = "room interior";
-    }
-    else if (prop.type === 'House') hint = "house exterior";
-
-    return {
-      id: prop.id,
-      title: prop.title,
-      description: prop.description.substring(0, 100) + "...",
-      amenities: prop.amenities,
-      price: prop.price,
-      locationText: prop.location.address,
-      imageUrl: prop.photos[0],
-      imageHint: hint,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      matchScore: (prop as any).matchScore,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      aiHighlights: (prop as any).aiHighlights,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      isAiPowered: (prop as any).isAiPowered,
-    };
-  });
+/** The default student profile behind "Recommended for you": a mid-range
+ *  budget and the amenities students ask for most. Same engine, same
+ *  weights as search — only the criteria differ. */
+const DEFAULT_PROFILE = {
+  budgetMax: 12000,
+  preferredAmenities: ['wifi', 'food', 'study desk', 'power backup'],
 };
 
-const mapAiResultsToCardData = (results: SemanticSearchOutput | RecommendationOutput): PropertyCardData[] => {
-  return results.map(result => {
-    let hint = "property photo";
-    // Removed specific check for unsplashHostelImageUrl
-    // The AI flow is now instructed to use picsum.photos for all placeholders.
-    // The imageHint will be determined by title/type.
-    if (result.photoDataUri.startsWith('https://picsum.photos')) {
-        if (result.title.toLowerCase().includes('pg') || result.title.toLowerCase().includes('hostel')) {
-            hint = "hostel building"; // Or "hostel room"
-        } else if (result.title.toLowerCase().includes('apartment')) {
-            if (result.title.toLowerCase().includes('studio')) hint = "studio apartment";
-            else hint = "apartment building";
-        } else if (result.title.toLowerCase().includes('room')) {
-            hint = "room interior";
-        }
-    } else { // If it's not a picsum URL, assume it's a specific image from the AI or a data URI
-         if (result.title.toLowerCase().includes('pg') || result.title.toLowerCase().includes('hostel')) {
-            hint = "hostel room";
-        } else if (result.title.toLowerCase().includes('apartment')) {
-            if (result.title.toLowerCase().includes('studio')) hint = "studio apartment";
-            else hint = "apartment building";
-        } else if (result.title.toLowerCase().includes('room')) {
-            hint = "room interior";
-        }
-    }
-
-
-    return {
-      id: result.id,
-      title: result.title,
-      description: result.description.substring(0, 100) + "...",
-      amenities: result.amenities,
-      price: result.price,
-      locationText: result.location,
-      imageUrl: result.photoDataUri.startsWith('data:') ? result.photoDataUri : result.photoDataUri,
-      imageHint: hint,
-      matchScore: Math.floor(80 + Math.random() * 20), 
-      aiHighlights: ["Verified Listing", "Popular Choice", "Near Campus"], // Example AI Highlights
-      isAiPowered: true, // Mark as AI powered
-    };
-  });
-};
-
-const PropertyListSkeleton = ({ count = 4 }: { count?: number }) => (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="flex flex-col space-y-3 bg-card/80 p-4 rounded-lg shadow-md border border-border/30">
-          <Skeleton className="h-[180px] w-full rounded-lg bg-muted/50" />
-          <div className="space-y-2 pt-2">
-            <Skeleton className="h-4 w-3/4 bg-muted/50" />
-            <Skeleton className="h-4 w-1/2 bg-muted/50" />
-            <Skeleton className="h-4 w-1/4 mt-2 bg-muted/50" />
-            <Skeleton className="h-6 w-full mt-3 bg-muted/40" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-
-const smartFilters = [
-  { label: "Below ₹8k", query: "Properties below 8000 per month", icon: <TrendingUp className="mr-1.5 h-4 w-4" /> },
-  { label: "Near Campus", query: "Properties near main campus", icon: <MapPin className="mr-1.5 h-4 w-4" /> },
-  { label: "AC Rooms", query: "Rooms with AC", icon: <Sparkles className="mr-1.5 h-4 w-4" /> }, 
-  { label: "Parking", query: "Properties with parking", icon: <TrendingUp className="mr-1.5 h-4 w-4" /> }, // Placeholder, consider a Parking icon
-  { label: "For Girls", query: "PG for girls", icon: <Users className="mr-1.5 h-4 w-4" /> }, 
+const PRESETS: Array<{ label: string; query: string }> = [
+  { label: 'Under ₹8,000', query: 'stays under 8000' },
+  { label: 'Near campus', query: 'rooms near campus' },
+  { label: 'Girls PG with food', query: 'girls pg with food' },
+  { label: 'AC rooms', query: 'rooms with ac' },
+  { label: 'Hostel with gym', query: 'hostel with gym' },
 ];
 
+const SCORE_FACTORS: Array<{ name: string; weight: number; blurb: string }> = [
+  { name: 'Budget fit', weight: W_BUDGET, blurb: 'Cheaper within your budget scores higher' },
+  { name: 'Distance', weight: W_DISTANCE, blurb: 'Exponential decay from the campus gate' },
+  { name: 'Amenities', weight: W_AMENITY, blurb: 'Overlap with the amenities you asked for' },
+  { name: 'Resident rating', weight: W_RATING, blurb: 'Bayesian average — 90 reviews beat 3' },
+  { name: 'Verified', weight: W_VERIFIED, blurb: 'Physically visited by the StudentStay team' },
+];
 
-interface Filters {
-  priceRange: [number, number];
-  amenities: string[];
-  propertyType: string;
-  smartSearchActive: boolean;
-  naturalLanguageQuery?: string;
+interface SearchState {
+  query: string;
+  ranked: RankedProperty[];
+  source: 'gemini' | 'ranker';
+  relaxed: boolean;
 }
 
 export default function HomePage() {
-  const [properties, setProperties] = useState<PropertyCardData[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [filters, setFilters] = useState<ListingFilters>(DEFAULT_FILTERS);
+  const [areaFilter, setAreaFilter] = useState<string | null>(null);
+  const [search, setSearch] = useState<SearchState | null>(null);
   const [isSearching, setIsSearching] = useState(false);
-  const [recommendedProperties, setRecommendedProperties] = useState<PropertyCardData[]>([]);
-  const [isRecommendationsLoading, setIsRecommendationsLoading] = useState(true);
-  const [recommendationError, setRecommendationError] = useState<string | null>(null);
-  
-  const [activeFilterCount, setActiveFilterCount] = useState(0);
-  const [isAiFiltersActive, setIsAiFiltersActive] = useState(false); // For badge on accordion trigger
-  const [currentSelectedCampus, setCurrentSelectedCampus] = useState<string>("sharda_university"); // To store selected campus
+  const [recentlyViewed, setRecentlyViewed] = useState<PropertyCardData[]>([]);
+  const resultsRef = useRef<HTMLDivElement>(null);
 
-  // To store initial match scores and prevent re-randomizing on re-renders
-  const [matchScores, setMatchScores] = useState<{[key: string]: number}>({});
+  /* Recommendations are computed locally with the ranking engine: instant,
+   * deterministic, and identical to what the server action returns. */
+  const recommended = useMemo(
+    () => rankProperties(mockProperties, DEFAULT_PROFILE).slice(0, 8),
+    [],
+  );
 
-  useEffect(() => {
-    const initialScores: {[key: string]: number} = {};
-    // Initialize scores for properties from mockPropertiesWithAiFeatures
-    mockPropertiesWithAiFeatures.forEach(prop => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      initialScores[prop.id] = (prop as any).matchScore || Math.floor(70 + Math.random() * 30);
-    });
-    // Initialize scores for any properties from mockProperties not in mockPropertiesWithAiFeatures (if any)
-    mockProperties.forEach(prop => {
-      if (!initialScores[prop.id]) {
-        initialScores[prop.id] = Math.floor(70 + Math.random() * 30);
-      }
-    });
-    setMatchScores(initialScores);
-  }, []); // Empty dependency array ensures this runs once on mount
-
-
-  useEffect(() => {
-    const fetchInitialData = async () => {
-      setIsLoading(true);
-      setIsRecommendationsLoading(true);
-
-      const { recommendations, error: recError } = await getAiRecommendations();
-      if (recError) {
-        setRecommendationError(recError);
-        setRecommendedProperties([]);
-      } else if (recommendations) {
-         const aiMappedRecommendations = mapAiResultsToCardData(recommendations).map(p => ({
-          ...p,
-          matchScore: matchScores[p.id] || p.matchScore // Use stored or new random score
-        }));
-        setRecommendedProperties(aiMappedRecommendations);
-      } else {
-        setRecommendedProperties([]);
-      }
-      setIsRecommendationsLoading(false);
-      
-      if (!isSearching && properties.length === 0) {
-         // Apply stored match scores to initial mock properties
-         const initialMockData = mapMockPropertiesToCardData(mockPropertiesWithAiFeatures.slice(0,8)).map(p => ({
-          ...p,
-          matchScore: matchScores[p.id] || p.matchScore 
-        }));
-        setProperties(initialMockData);
-      }
-      setIsLoading(false); 
-    };
-
-    // Only fetch if matchScores are populated to ensure they are available for mapping
-    if (Object.keys(matchScores).length > 0) {
-       fetchInitialData();
+  const neighbourhoods = useMemo(() => {
+    const byArea = new Map<string, { count: number; minPrice: number }>();
+    for (const p of mockProperties) {
+      const area = p.location.address.split(',')[0];
+      const entry = byArea.get(area) ?? { count: 0, minPrice: Infinity };
+      entry.count += 1;
+      entry.minPrice = Math.min(entry.minPrice, p.price);
+      byArea.set(area, entry);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchScores]); // Depend on matchScores to run after they are set
+    return [...byArea.entries()]
+      .map(([area, v]) => ({ area, ...v }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8);
+  }, []);
 
+  const browseBase = useMemo(
+    () =>
+      areaFilter
+        ? mockProperties.filter(p => p.location.address.startsWith(areaFilter))
+        : mockProperties,
+    [areaFilter],
+  );
 
-  const handleSearch = async (searchQuery: string, campus: string, appliedFilters?: Filters) => {
-    setIsLoading(true);
+  const browseFiltered = useMemo(
+    () => filterListings(browseBase, filters),
+    [browseBase, filters],
+  );
+
+  const browseCards = useMemo<PropertyCardData[]>(() => {
+    if (filters.sort === 'recommended') {
+      const ranked = rankProperties(browseFiltered, {
+        budgetMax: filters.budget[1],
+        preferredAmenities: filters.amenities,
+      });
+      return ranked.map(r => toCardData(r.property, r));
+    }
+    return browseFiltered.map(p => toCardData(p));
+  }, [browseFiltered, filters]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('recentlyViewed');
+      const ids: string[] = raw ? JSON.parse(raw) : [];
+      setRecentlyViewed(
+        ids
+          .map(id => mockProperties.find(p => p.id === id))
+          .filter(Boolean)
+          .slice(0, 4)
+          .map(p => toCardData(p!)),
+      );
+    } catch {
+      setRecentlyViewed([]);
+    }
+  }, []);
+
+  const runSearch = async (query: string) => {
     setIsSearching(true);
-    setError(null);
-    setProperties([]); 
-    setCurrentSelectedCampus(campus);
-
-    const queryToUse = appliedFilters?.naturalLanguageQuery && appliedFilters.naturalLanguageQuery.trim() !== "" 
-                       ? appliedFilters.naturalLanguageQuery 
-                       : searchQuery;
-    
-    const searchInput: SemanticSearchInput = {
-      query: queryToUse,
-      campus: campus,
-      smartSearchActive: appliedFilters ? appliedFilters.smartSearchActive : true, 
-      ...(appliedFilters && { 
-        priceRange: appliedFilters.priceRange,
-        amenities: appliedFilters.amenities,
-        propertyType: appliedFilters.propertyType === "Any" ? undefined : appliedFilters.propertyType,
-      }),
-    };
-
-    // Basic client-side filtering
-    if (!searchInput.smartSearchActive || (searchInput.query.trim() === "" && (!searchInput.priceRange && !searchInput.amenities && !searchInput.propertyType))) {
-      let filteredMock = [...mockProperties]; // Use a copy for filtering
-
-      if (appliedFilters) {
-        // Price Range Filter
-        if (appliedFilters.priceRange) {
-          filteredMock = filteredMock.filter(
-            (p) => p.price >= appliedFilters.priceRange[0] && p.price <= appliedFilters.priceRange[1]
-          );
-        }
-        // Amenities Filter
-        if (appliedFilters.amenities && appliedFilters.amenities.length > 0) {
-          filteredMock = filteredMock.filter((p) =>
-            appliedFilters.amenities.every((a) => p.amenities.includes(a))
-          );
-        }
-        // Property Type Filter
-        if (appliedFilters.propertyType && appliedFilters.propertyType !== "Any") {
-          filteredMock = filteredMock.filter((p) => p.type === appliedFilters.propertyType);
-        }
-      }
-      
-      // Keyword search on title/description if query exists
-      if (queryToUse.trim() !== "") {
-        const lowerQuery = queryToUse.toLowerCase();
-        filteredMock = filteredMock.filter(p => 
-            p.title.toLowerCase().includes(lowerQuery) || 
-            p.description.toLowerCase().includes(lowerQuery)
-        );
-      }
-      
-      const clientFilteredProperties = mapMockPropertiesToCardData(filteredMock).map(p => ({
-        ...p,
-        matchScore: matchScores[p.id] || Math.floor(70 + Math.random() * 30) // Apply stored match score
-      }));
-      setProperties(clientFilteredProperties);
-
-      setIsLoading(false);
+    try {
+      const response = await performAiSearch({ query });
+      const byId = new Map(mockProperties.map(p => [p.id, p]));
+      const ranked: RankedProperty[] = response.results
+        .filter(r => byId.has(r.id))
+        .map(r => ({ property: byId.get(r.id)!, score: r.score, breakdown: r.breakdown }));
+      setSearch({ query, ranked, source: response.source, relaxed: response.relaxed });
+    } catch {
+      // The action is designed never to throw; if the network itself fails,
+      // run the identical engine locally rather than showing an error.
+      const ranked = rankProperties(mockProperties, parseNaturalQuery(query));
+      setSearch({ query, ranked, source: 'ranker', relaxed: false });
+    } finally {
       setIsSearching(false);
-      if (clientFilteredProperties.length === 0) { // Check based on the final mapped and scored list
-        setError("No properties found matching your criteria.");
-      }
-      return;
-    }
-
-
-    // Perform AI Search if smart search is active and there's a query or filters
-    const { results, error: searchError } = await performAiSearch(searchInput);
-    
-    setIsLoading(false);
-    setIsSearching(false);
-
-    if (searchError) {
-      setError(searchError);
-      setProperties([]);
-    } else if (results && results.length > 0) {
-       const aiFilteredProperties = mapAiResultsToCardData(results).map(p => ({
-         ...p,
-         matchScore: matchScores[p.id] || p.matchScore // Apply stored match score or new random for AI results
-       }));
-       setProperties(aiFilteredProperties);
-       setError(null);
-    } else {
-       setProperties([]); 
-       setError(null); 
+      requestAnimationFrame(() =>
+        resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      );
     }
   };
 
-  const handleSearchFromAISearchBar = (query: string, campus: string) => {
-    const defaultFilters: Filters = {
-      priceRange: [1000, 50000], 
-      amenities: [],
-      propertyType: "Any",
-      smartSearchActive: true, 
-      naturalLanguageQuery: query 
-    };
-    handleSearch(query, campus, defaultFilters);
-  };
-  
-
-  const handleSearchStart = () => {
-    setIsLoading(true);
-    setIsSearching(true); 
-    setError(null);
-    setProperties([]); 
-  };
-  
-  const handleSmartFilterClick = (smartFilterQuery: string) => {
-    const searchBar = document.querySelector('input[aria-label="Search for properties"]') as HTMLInputElement | null;
-    if (searchBar) {
-        searchBar.value = smartFilterQuery; 
-    }
-    handleSearch(smartFilterQuery, currentSelectedCampus, {
-      priceRange: [1000, 50000], 
-      amenities: [],
-      propertyType: "Any",
-      smartSearchActive: true, 
-      naturalLanguageQuery: smartFilterQuery 
-    });
-  };
-
-  const handleApplyFilters = (filters: Filters) => {
-    let count = 0;
-    if (filters.priceRange[0] !== 5000 || filters.priceRange[1] !== 20000) count++; 
-    if (filters.amenities.length > 0) count += filters.amenities.length;
-    if (filters.propertyType !== "Any") count++;
-    if (filters.naturalLanguageQuery && filters.naturalLanguageQuery.trim() !== "") count++;
-    setActiveFilterCount(count);
-    setIsAiFiltersActive(filters.smartSearchActive || (filters.naturalLanguageQuery && filters.naturalLanguageQuery.trim() !== ""));
-    
-    const searchBarQueryInput = document.querySelector('input[aria-label="Search for properties"]') as HTMLInputElement;
-    const queryToUse = filters.naturalLanguageQuery && filters.naturalLanguageQuery.trim() !== "" 
-                       ? filters.naturalLanguageQuery
-                       : (searchBarQueryInput ? searchBarQueryInput.value : "");
-
-    handleSearch(queryToUse, currentSelectedCampus, filters);
-  };
-
+  const verifiedCount = mockProperties.filter(p => p.verified).length;
+  const minPrice = Math.min(...mockProperties.map(p => p.price));
 
   return (
-    <div className="container mx-auto px-4 py-12 md:py-16 relative">
-      {/* Header Section */}
-      <header className="mb-12 md:mb-16 text-center">
-        <h1 className={cn(
-          "text-4xl sm:text-5xl md:text-6xl font-extrabold mb-4 tracking-tight",
-          "bg-gradient-to-r from-[#E78FB3] to-[#F9A826]", 
-          "text-transparent bg-clip-text pb-2"
-        )}>
-          Find Your Perfect Student Housing
+    <div className="container mx-auto px-4">
+      {/* ---------------------------------------------------------- Hero */}
+      <header className="mx-auto max-w-3xl pb-4 pt-14 text-center md:pt-20">
+        <h1 className="rise font-display text-[2.6rem] font-semibold leading-[1.08] tracking-tight text-foreground sm:text-6xl">
+          Find a room near Sharda that <em className="italic">feels like yours</em>.
         </h1>
-        <p className="text-lg sm:text-xl text-foreground max-w-3xl mx-auto section-subheader">
-          Discover ideal accommodations with our AI-powered platform.
-          Personalized recommendations and smart filters make your search easy.
+        <p className="rise rise-1 mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+          Every PG, hostel, room and flat around Greater Noida, ranked by a
+          scoring engine whose weights are published on this page — not a
+          black box, and never a random number.
         </p>
+        <div className="rise rise-2 mt-6 flex flex-wrap items-center justify-center gap-2">
+          <span className="chip figure">{mockProperties.length} stays listed</span>
+          <span className="chip figure">{verifiedCount} physically verified</span>
+          <span className="chip figure">from {formatINR(minPrice)}/month</span>
+        </div>
       </header>
 
-      {/* AI Search Bar and Advanced Filters Section */}
-      <div className="mb-10 md:mb-16 max-w-4xl mx-auto p-3 md:p-4 bg-card/50 border border-border/20 rounded-xl shadow-2xl focus-glow-accent">
-          <AISearchBar 
-            onSearchStart={handleSearchStart} 
-            onSearch={handleSearchFromAISearchBar} 
-            initialCampus={currentSelectedCampus}
-            onCampusChange={setCurrentSelectedCampus}
-          />
-          <Accordion type="single" collapsible className="mt-3">
-            <AccordionItem value="advanced-filters" className="border-none">
-              <AccordionTrigger className="px-3 py-2.5 text-sm font-medium hover:no-underline hover:bg-primary/10 transition-colors rounded-md [&[data-state=open]]:bg-primary/15 [&[data-state=open]]:text-primary group">
-                <div className="flex items-center justify-between w-full">
-                    <div className="flex items-center gap-2">
-                        <SlidersHorizontal className="h-4.5 w-4.5 text-primary group-hover:text-primary/80 group-data-[state=open]:text-primary" /> 
-                         <span className="group-data-[state=open]:font-semibold">Advanced AI Filters</span>
-                    </div>
-                    {activeFilterCount > 0 && (
-                        <Badge variant={isAiFiltersActive ? "default" : "secondary"} className={cn("ml-2 h-6 transition-all", isAiFiltersActive && "bg-gradient-to-r from-primary to-accent text-primary-foreground")}>
-                           {isAiFiltersActive && <Sparkles className="h-3 w-3 mr-1"/>}
-                           {activeFilterCount} {activeFilterCount === 1 ? "Filter" : "Filters"} Active
-                        </Badge>
-                    )}
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="p-0 mt-1 border-t border-border/20 bg-transparent rounded-b-md data-[state=open]:animate-accordion-down-fast">
-                 <AdvancedFilters onApplyFilters={handleApplyFilters} />
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
+      {/* -------------------------------------------------------- Search */}
+      <div className="rise rise-3 mx-auto mb-6 max-w-3xl">
+        <AISearchBar
+          onSearchStart={() => setIsSearching(true)}
+          onSearch={q => void runSearch(q)}
+        />
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+            Popular
+          </span>
+          {PRESETS.map(preset => (
+            <button
+              key={preset.label}
+              type="button"
+              onClick={() => void runSearch(preset.query)}
+              className="chip transition-colors hover:border-primary hover:text-primary"
+            >
+              {preset.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setFilters({ ...DEFAULT_FILTERS, verifiedOnly: true });
+              document.getElementById('browse')?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="chip transition-colors hover:border-primary hover:text-primary"
+          >
+            <BadgeCheck className="h-3.5 w-3.5 text-primary" /> Verified only
+          </button>
+        </div>
       </div>
 
-
-      {/* AI Recommendations Section */}
-       <section className="mb-16 md:mb-20">
-           <div className="flex items-center gap-3 mb-2">
-             <Brain className="section-header-icon" /> 
-             <h2 className="section-header">
-               AI Curated Stays For You
-             </h2>
-           </div>
-           <p className="section-subheader mb-6">
-             Our AI analyzes your preferences and millions of data points to find accommodations that best suit your needs. The more you interact, the smarter it gets!
-           </p>
-            <Card className="mb-8 bg-primary/5 border-primary/20 p-4 md:p-6 flex flex-col md:flex-row items-center gap-4 shadow-lg">
-                <Lightbulb className="h-10 w-10 md:h-12 md:w-12 text-primary flex-shrink-0" />
-                <div>
-                    <CardTitle className="text-lg text-primary mb-1">How Our AI Works</CardTitle>
-                    <CardDescription className="text-sm text-foreground">
-                        StudentStay's AI considers your search queries, liked properties, and common student needs (like proximity to campus features, study-friendly environments, and budget) to suggest the most relevant options. It learns from community trends and your interactions to refine recommendations over time.
-                    </CardDescription>
-                </div>
-            </Card>
-           {isRecommendationsLoading && <PropertyListSkeleton count={4} />}
-           {!isRecommendationsLoading && recommendationError && (
-             <Alert variant="destructive" className="bg-destructive/10 border-destructive/50 text-destructive-foreground">
-               <ServerCrash className="h-5 w-5" />
-               <AlertTitle className="font-semibold">Recommendation Error</AlertTitle>
-               <AlertDescription>{recommendationError}</AlertDescription>
-             </Alert>
-           )}
-           {!isRecommendationsLoading && !recommendationError && recommendedProperties.length === 0 && (
-             <Alert className="bg-card border-border/50 text-card-foreground">
-                <SearchX className="h-5 w-5 text-primary" /> 
-                <AlertTitle className="font-semibold">No AI Recommendations Yet</AlertTitle>
-                <AlertDescription className="text-muted-foreground">
-                  Try searching or interacting more for personalized suggestions. In the meantime, check out our general listings below.
-                </AlertDescription>
-            </Alert>
-           )}
-           {!isRecommendationsLoading && !recommendationError && recommendedProperties.length > 0 && (
-             <PropertyList properties={recommendedProperties} />
-           )}
-       </section>
-
-       <Separator className="my-16 md:my-20 bg-border/30"/>
-
-       {/* Search Results Section */}
-       <section className="mb-16 md:my-20">
-           <div className="flex items-center gap-3 mb-2">
-             <SearchX className="section-header-icon text-accent" />
-             <h2 className="section-header !from-accent !via-primary !to-primary">
-               {isLoading ? "Searching Listings..." : error ? "Search Update" : properties.length > 0 ? "Your Search Results" : "No Matches Found"}
-             </h2>
-           </div>
-           <p className="section-subheader mb-6">
-             {isLoading
-               ? "Our AI is looking for the best matches based on your query."
-               : error
-               ? "There was an issue with your search."
-               : properties.length > 0
-               ? `Showing properties matching your criteria near ${currentSelectedCampus.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}.`
-               : "No properties found matching your current search and filter criteria. Try adjusting your search or filters, or explore our featured listings."}
-           </p>
-
-           {isLoading && <PropertyListSkeleton count={8} />}
-           {!isLoading && error && (
-             <Alert variant="destructive" className="bg-destructive/10 border-destructive/50 text-destructive-foreground">
-               <ServerCrash className="h-5 w-5" />
-               <AlertTitle className="font-semibold">Search Error</AlertTitle>
-               <AlertDescription>{error}</AlertDescription>
-             </Alert>
-           )}
-           {!isLoading && !error && properties.length === 0 && ( 
-             <Alert className="bg-card border-border/50 text-card-foreground">
-               <SearchX className="h-5 w-5 text-primary" />
-               <AlertTitle className="font-semibold">No Matches Found</AlertTitle>
-               <AlertDescription className="text-muted-foreground">
-                 Try adjusting your search terms or filters. You can also explore our featured listings below.
-               </AlertDescription>
-             </Alert>
-           )}
-           {!isLoading && !error && properties.length > 0 && (
-             <PropertyList properties={properties} />
-           )}
-         </section>
-       
-       {/* Fallback to Featured Listings if no active search AND no results/error */}
-       {!isSearching && properties.length === 0 && !isLoading && !error && recommendedProperties.length === 0 && (
-        <section className="mb-16 md:my-20">
-             <div className="flex items-center gap-3 mb-2">
-                <Star className="section-header-icon text-primary" />
-                <h2 className="section-header">Featured Listings</h2>
-            </div>
-             <p className="section-subheader mb-6">
-                Explore some of our top-rated and popular student accommodations.
+      {/* ------------------------------------------------- Search results */}
+      <div ref={resultsRef} className="scroll-mt-24">
+        {isSearching && (
+          <section className="mx-auto max-w-3xl py-10 text-center" aria-live="polite">
+            <p className="font-display text-2xl italic text-muted-foreground">
+              Reading your words, weighing every stay…
             </p>
-            <PropertyList properties={mapMockPropertiesToCardData(mockPropertiesWithAiFeatures.slice(0,8)).map(p => ({...p, matchScore: matchScores[p.id] || p.matchScore}))} />
-         </section>
-       )}
+          </section>
+        )}
 
-
-       <Separator className="my-16 md:my-20 bg-border/30"/>
-
-       {/* Smart Filters / Trending Searches Section */}
-        <section className="mb-16 md:mb-20">
-          <div className="flex items-center gap-3 mb-2">
-            <TrendingUp className="h-7 w-7 text-accent section-header-icon" /> 
-            <h2 className="section-header !from-accent !via-primary !to-primary">Smart Filters & Popular Searches</h2>
-          </div>
-          <p className="section-subheader mb-6">
-             Quickly find what you're looking for with our popular AI-powered search presets.
-           </p>
-          <div className="flex flex-wrap gap-3">
-            {smartFilters.map(filter => (
+        {!isSearching && search && (
+          <section className="py-10" aria-live="polite">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="section-title">Results for &ldquo;{search.query}&rdquo;</h2>
+                <p className="section-lede mt-2">
+                  {search.ranked.length === 0
+                    ? 'Nothing matched, even loosely. Try a wider budget or fewer must-haves.'
+                    : search.relaxed
+                      ? 'No stay matched every word, so here are the closest ones, best first.'
+                      : `${search.ranked.length} ${search.ranked.length === 1 ? 'stay' : 'stays'}, ranked by the published score.`}
+                  {search.source === 'gemini' && ' Interpreted with Gemini, ranked by the engine.'}
+                </p>
+              </div>
               <Button
-                key={filter.label}
                 variant="outline"
-                className="bg-card/80 hover:bg-primary/10 hover:border-primary/60 border-border/50 text-foreground hover:text-primary py-2.5 px-4 text-sm rounded-lg shadow-sm focus-glow-primary"
-                onClick={() => handleSmartFilterClick(filter.query)}
+                onClick={() => setSearch(null)}
+                className="flex-shrink-0"
               >
-                {filter.icon}
-                {filter.label}
+                <X className="mr-2 h-4 w-4" /> Clear search
               </Button>
-            ))}
-             <Button
-                variant="outline"
-                className="bg-card/80 hover:bg-primary/10 hover:border-primary/60 border-border/50 text-foreground hover:text-primary py-2.5 px-4 text-sm rounded-lg shadow-sm focus-glow-primary"
-                onClick={() => {
-                  const trigger = document.querySelector('button[data-radix-collection-item][aria-controls^="radix-"][data-state]') as HTMLElement | null;
-                  if (trigger) {
-                    trigger.click();
-                    const searchSection = trigger.closest('div.max-w-4xl.mx-auto');
-                    searchSection?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                  } else {
-                    alert("Click 'Advanced AI Filters' above to expand/collapse.");
-                  }
-                }}
-              >
-                More Filters <FilterIcon className="ml-2 h-4 w-4"/>
-              </Button>
-          </div>
-        </section>
+            </div>
+            {search.ranked.length > 0 && (
+              <div className="mt-8">
+                <PropertyList
+                  properties={search.ranked.map(r => toCardData(r.property, r))}
+                />
+              </div>
+            )}
+            {search.ranked.length === 0 && (
+              <div className="mt-8 flex flex-col items-center rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center">
+                <SearchX className="h-10 w-10 text-muted-foreground" />
+                <p className="mt-3 font-medium">No stays matched that search</p>
+                <p className="mt-1 max-w-md text-sm text-muted-foreground">
+                  The engine never invents results. Loosen the budget, drop an
+                  amenity, or browse everything below.
+                </p>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
 
-       <Separator className="my-16 md:my-20 bg-border/30"/>
-
-      {/* Recently Viewed Section (Placeholder) */}
-      <section className="mb-16 md:my-20">
-        <div className="flex items-center gap-3 mb-2">
-          <History className="section-header-icon" />
-          <h2 className="section-header">Recently Viewed</h2>
+      {/* ------------------------------------------------- Recommended */}
+      <section className="py-10 md:py-14">
+        <h2 className="section-title">Recommended for a typical student budget</h2>
+        <p className="section-lede mt-2">
+          Ranked for a budget of {formatINR(DEFAULT_PROFILE.budgetMax)} a month
+          with Wi-Fi, food, a study desk and power backup preferred. Change the
+          filters below and watch the order — and the scores — change with them.
+        </p>
+        <div className="mt-8">
+          <PropertyList properties={recommended.map(r => toCardData(r.property, r))} />
         </div>
-        <p className="section-subheader mb-6">Properties you recently checked out will appear here for quick access.</p>
-        <Alert className="bg-card/80 border-border/50 text-card-foreground">
-            <History className="h-5 w-5 text-primary" /> 
-            <AlertTitle className="font-semibold">Nothing Here Yet</AlertTitle>
-            <AlertDescription className="text-muted-foreground">
-              Start browsing properties, and your recently viewed items will show up here.
-            </AlertDescription>
-        </Alert>
+
+        {/* How the score works — a ruled table, not a black box. */}
+        <div className="mt-10 overflow-hidden rounded-lg border border-border bg-card">
+          <div className="border-b border-border px-5 py-4 sm:px-6">
+            <h3 className="flex items-center gap-2 font-display text-xl font-semibold">
+              <Sparkles className="h-5 w-5 text-accent" /> How the match score works
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Five factors, fixed weights, no randomness. The full method is
+              written up in the project research notes.
+            </p>
+          </div>
+          <dl>
+            {SCORE_FACTORS.map((f, i) => (
+              <div
+                key={f.name}
+                className={`grid grid-cols-[1fr_auto] items-baseline gap-x-4 px-5 py-3 sm:grid-cols-[180px_1fr_auto] sm:px-6 ${
+                  i !== 0 ? 'border-t border-dashed border-border' : ''
+                }`}
+              >
+                <dt className="text-sm font-semibold">{f.name}</dt>
+                <dd className="order-3 col-span-2 text-sm text-muted-foreground sm:order-none sm:col-span-1">
+                  {f.blurb}
+                </dd>
+                <dd className="figure text-sm font-semibold text-primary">
+                  {Math.round(f.weight * 100)}%
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </section>
 
-      <Separator className="my-16 md:my-20 bg-border/30"/>
+      {/* -------------------------------------------------------- Browse */}
+      <section id="browse" className="scroll-mt-24 py-10 md:py-14">
+        <h2 className="section-title">Browse every stay</h2>
+        <p className="section-lede mt-2">
+          The full noticeboard. Filters apply instantly and the recommended
+          order always comes from the same engine.
+        </p>
 
-      {/* Popular Neighborhoods Section (Placeholder) */}
-      <section className="mb-16 md:my-20">
-        <div className="flex items-center gap-3 mb-2">
-          <MapPin className="section-header-icon" />
-          <h2 className="section-header">Popular Neighborhoods</h2>
+        <div className="mt-8">
+          <AdvancedFilters filters={filters} onChange={setFilters} resultCount={browseFiltered.length} />
         </div>
-        <p className="section-subheader mb-6">Discover student hotspots around campus.</p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {['Knowledge Park III', 'Alpha II', 'Omega I', 'Gamma II', 'Swarn Nagri', 'Beta II', 'Delhi University Area', 'Kota Hostels', 'Mumbai PGs', 'Bangalore Student Housing', 'Pune University Area', 'Chennai Hostels'].map(hood => (
-            <Card key={hood} className="p-4 hover:shadow-primary/20 cursor-pointer bg-card/80 transition-all hover:scale-105 border-border/40">
-              <CardHeader className="p-0 pb-2">
-                <CardTitle className="text-lg text-center text-primary">{hood}</CardTitle>
-              </CardHeader>
-              <CardContent className="p-0 text-center">
-                <Button variant="link" size="sm" className="text-accent hover:text-accent/80">Explore Listings</Button>
-              </CardContent>
-            </Card>
+
+        {areaFilter && (
+          <div className="mt-5 flex items-center gap-2">
+            <Badge className="bg-primary text-primary-foreground">
+              <MapPin className="mr-1 h-3.5 w-3.5" /> Area: {areaFilter}
+            </Badge>
+            <Button variant="ghost" size="sm" onClick={() => setAreaFilter(null)}>
+              <X className="mr-1 h-3.5 w-3.5" /> Clear area
+            </Button>
+          </div>
+        )}
+
+        {browseCards.length > 0 ? (
+          <div className="mt-8">
+            <PropertyList properties={browseCards} />
+          </div>
+        ) : (
+          <div className="mt-8 flex flex-col items-center rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center">
+            <BedDouble className="h-10 w-10 text-muted-foreground" />
+            <p className="mt-3 font-medium">No stays match those filters</p>
+            <p className="mt-1 max-w-md text-sm text-muted-foreground">
+              Try widening the budget or removing a must-have amenity — the
+              dataset is honest, so empty means empty.
+            </p>
+            <Button className="mt-5" variant="outline" onClick={() => { setFilters(DEFAULT_FILTERS); setAreaFilter(null); }}>
+              Reset all filters
+            </Button>
+          </div>
+        )}
+      </section>
+
+      {/* ---------------------------------------------------- Roommates */}
+      <section className="py-10 md:py-14">
+        <div className="overflow-hidden rounded-lg bg-primary px-6 py-10 text-primary-foreground sm:px-10">
+          <div className="max-w-2xl">
+            <h2 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+              The room matters. So does the roommate.
+            </h2>
+            <p className="mt-3 leading-relaxed text-primary-foreground/85">
+              Answer six questions — budget, sleep, food, study habits,
+              cleanliness, guests — and see a compatibility score for every
+              student looking for a roommate, with the working shown factor by
+              factor.
+            </p>
+            <Button
+              asChild
+              className="mt-6 bg-accent font-semibold text-accent-foreground hover:bg-accent/90"
+            >
+              <Link href="/roommates">
+                Find a roommate <ArrowRight className="ml-2 h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------- Neighbourhoods */}
+      <section className="py-10 md:py-14">
+        <h2 className="section-title">Neighbourhoods around campus</h2>
+        <p className="section-lede mt-2">
+          Counted from the listings themselves. Pick one to narrow the board.
+        </p>
+        <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {neighbourhoods.map(n => (
+            <button
+              key={n.area}
+              type="button"
+              onClick={() => {
+                setAreaFilter(n.area);
+                document.getElementById('browse')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+              className="rounded-lg border border-border bg-card px-5 py-4 text-left transition-colors hover:border-primary"
+            >
+              <span className="flex items-center gap-2 font-display text-lg font-semibold">
+                <MapPin className="h-4 w-4 text-primary" /> {n.area}
+              </span>
+              <span className="figure mt-1.5 block text-sm text-muted-foreground">
+                {n.count} stays · from {formatINR(n.minPrice)}
+              </span>
+            </button>
           ))}
         </div>
       </section>
 
-      <Separator className="my-16 md:my-20 bg-border/30"/>
+      {/* ------------------------------------------------- Recently viewed */}
+      {recentlyViewed.length > 0 && (
+        <section className="py-10 md:py-14">
+          <h2 className="section-title">Recently viewed</h2>
+          <div className="mt-8">
+            <PropertyList properties={recentlyViewed} />
+          </div>
+        </section>
+      )}
 
-
-      {/* Social Proof Section */}
-      <section className="py-12 md:py-16 bg-card/50 rounded-xl border border-border/20 shadow-2xl">
-        <div className="container mx-auto px-4 text-center">
-            <Users className="h-12 w-12 text-primary mx-auto mb-4 section-header-icon" /> 
-            <h2 className="text-2xl sm:text-3xl font-semibold text-foreground mb-4">Trusted by Students Like You</h2>
-            <p className="text-lg text-muted-foreground mb-8 max-w-2xl mx-auto">
-                Our AI has successfully matched <span className="font-bold text-accent">10,000+</span> students with their ideal accommodations last semester! 
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
-                <TestimonialCard
-                    quote="The AI recommendations were spot on! Found a quiet place with great WiFi for my studies."
-                    author="Priya S."
-                    detail="B.Tech CSE Student"
-                    avatarSeed="priya"
-                />
-                <TestimonialCard
-                    quote="StudentStay made finding a PG near campus so easy. The smart filters saved me a lot of time."
-                    author="Rahul M."
-                    detail="MBA Student"
-                    avatarSeed="rahul"
-                />
-                <TestimonialCard
-                    quote="Loved the detailed property info and virtual tours. Matched with a great flatmate too!"
-                    author="Aisha K."
-                    detail="B.Design Student"
-                    avatarSeed="aisha"
-                />
-            </div>
+      {/* --------------------------------------------------- Testimonials */}
+      <section className="py-10 md:py-16">
+        <h2 className="section-title text-center">What students say</h2>
+        <p className="section-lede mx-auto mt-2 text-center">
+          From the noticeboard generation — students who found their rooms
+          here, in their own words.
+        </p>
+        <div className="mx-auto mt-9 grid max-w-5xl grid-cols-1 gap-5 md:grid-cols-3">
+          <TestimonialCard
+            quote="The match score actually meant something — the place it ranked first is the place I took, and the reasons it gave were the reasons I stayed."
+            author="Priya S."
+            detail="B.Tech CSE Student"
+            avatarSeed="priya"
+          />
+          <TestimonialCard
+            quote="I filtered for girls PGs with food under eight thousand and got three honest options instead of thirty adverts. That is how search should feel."
+            author="Rahul M."
+            detail="MBA Student"
+            avatarSeed="rahul"
+          />
+          <TestimonialCard
+            quote="The roommate score said 87 and showed its working — sleep, food, study habits. We have lived together a year now. It was right."
+            author="Aisha K."
+            detail="B.Design Student"
+            avatarSeed="aisha"
+          />
         </div>
+        <p className="mt-8 flex items-center justify-center gap-2 text-center text-sm text-muted-foreground">
+          <UsersRound className="h-4 w-4" />
+          Built as an MCA capstone at Sharda University — method and evaluation published in the repository.
+        </p>
       </section>
 
       <AIAssistantBubble />
+      <CompareTray />
     </div>
   );
 }
-

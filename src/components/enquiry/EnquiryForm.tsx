@@ -27,7 +27,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils'; // Import cn
 
 const enquiryFormSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -108,15 +107,10 @@ export default function EnquiryForm({
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
        {/* Apply theme styles to Dialog Content */}
-      <DialogContent className="sm:max-w-[480px] bg-card border border-border/50 text-card-foreground">
+      <DialogContent className="sm:max-w-[480px] bg-card border border-border text-card-foreground">
         <DialogHeader>
-           {/* Use theme colors for Title and Description */}
-          <DialogTitle className={cn(
-            "text-xl font-semibold", // Adjusted size
-            "bg-gradient-to-r from-primary via-accent to-accent", 
-            "text-transparent bg-clip-text"
-           )}>
-             Enquire about: {propertyTitle}
+          <DialogTitle className="font-display text-2xl font-semibold">
+             Enquire about {propertyTitle}
            </DialogTitle>
           <DialogDescription className="text-muted-foreground">
             Fill out the form below, and we'll connect you shortly.
@@ -132,7 +126,7 @@ export default function EnquiryForm({
                   <FormLabel className="text-foreground">Full Name</FormLabel>
                   <FormControl>
                      {/* Use themed Input */}
-                    <Input placeholder="Enter your name" {...field} className="bg-input border-border focus:border-ring focus:ring-ring" />
+                    <Input placeholder="Enter your name" {...field} className="bg-background" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -146,7 +140,7 @@ export default function EnquiryForm({
                   <FormLabel className="text-foreground">Email Address</FormLabel>
                   <FormControl>
                      {/* Use themed Input */}
-                    <Input type="email" placeholder="you@example.com" {...field} className="bg-input border-border focus:border-ring focus:ring-ring" />
+                    <Input type="email" placeholder="you@example.com" {...field} className="bg-background" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -160,7 +154,7 @@ export default function EnquiryForm({
                   <FormLabel className="text-foreground">Phone Number</FormLabel>
                   <FormControl>
                      {/* Use themed Input */}
-                    <Input type="tel" placeholder="9876543210" {...field} className="bg-input border-border focus:border-ring focus:ring-ring" />
+                    <Input type="tel" placeholder="9876543210" {...field} className="bg-background" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -176,7 +170,7 @@ export default function EnquiryForm({
                      {/* Use themed Textarea */}
                     <Textarea
                       placeholder="Ask your questions here..."
-                      className="resize-none bg-input border-border focus:border-ring focus:ring-ring"
+                      className="resize-none bg-background"
                       rows={4}
                       {...field}
                     />
@@ -194,7 +188,7 @@ export default function EnquiryForm({
                  </Button>
                </DialogClose>
                {/* Accent color for submit */}
-              <Button type="submit" disabled={isSubmitting} className="bg-accent text-accent-foreground hover:bg-accent/90">
+              <Button type="submit" disabled={isSubmitting} className="">
                 {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {isSubmitting ? 'Submitting...' : 'Submit Enquiry'}
               </Button>
