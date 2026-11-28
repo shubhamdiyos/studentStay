@@ -13,8 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form"; // Import Form components
 import { Mail, Lock, Building2, Loader2 } from 'lucide-react';
 import Link from "next/link";
-// Use the mocked auth functions
-import { signInWithEmail, signInWithGoogle } from "@/lib/firebase/auth";
+import { resetPassword, signInWithEmail, signInWithGoogle } from "@/lib/firebase/auth";
+import { isFirebaseConfigured } from "@/lib/firebase/config";
 import { useToast } from "@/hooks/use-toast";
 
 // Placeholder icons for Google
@@ -45,9 +45,21 @@ export default function LoginForm() {
     },
   });
 
+  const handleForgotPassword = async () => {
+    const email = form.getValues("email").trim();
+    const { error } = await resetPassword(email);
+    if (error) {
+      toast({ title: "Password reset", description: error, variant: "destructive" });
+    } else {
+      toast({
+        title: "Check your inbox",
+        description: "If an account exists for that email, a password reset link is on its way.",
+      });
+    }
+  };
+
   const onSubmit = async (data: LoginFormValues) => {
     setIsLoading(true);
-    // Call the mock signInWithEmail function
     const { user, error } = await signInWithEmail(data.email, data.password);
     setIsLoading(false);
 
@@ -71,7 +83,6 @@ export default function LoginForm() {
   const handleSocialLogin = async (provider: 'google') => {
     setIsSocialLoading(provider);
     let result;
-    // Call the potentially mocked functions
     if (provider === 'google') {
       result = await signInWithGoogle();
     }
@@ -104,6 +115,12 @@ export default function LoginForm() {
            Welcome back
          </CardTitle>
         <CardDescription className="text-muted-foreground text-sm">Sign in to access your StudentStay account.</CardDescription>
+        {!isFirebaseConfigured && (
+          <p className="mx-auto mt-3 max-w-xs rounded-md border border-dashed border-border bg-background px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+            <span className="font-semibold text-foreground">Demo mode.</span>{" "}
+            No Firebase project is configured, so accounts are stored only in this browser.
+          </p>
+        )}
       </CardHeader>
       <CardContent className="px-6 pb-6">
         <Form {...form}>
@@ -116,7 +133,7 @@ export default function LoginForm() {
                   <Label htmlFor="email-login" className="text-foreground">Email Address</Label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input id="email-login" type="email" placeholder="test@example.com" {...field} className="pl-10 bg-background" />
+                    <Input id="email-login" type="email" placeholder="you@example.com" {...field} className="pl-10 bg-background" />
                   </div>
                   <FormMessage />
                 </FormItem>
@@ -130,11 +147,11 @@ export default function LoginForm() {
                   <Label htmlFor="password-login">Password</Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input id="password-login" type="password" placeholder="password" {...field} className="pl-10 bg-background" />
+                    <Input id="password-login" type="password" placeholder="••••••••" {...field} className="pl-10 bg-background" />
                   </div>
                   <FormMessage />
                    <div className="text-right">
-                    <Link href="#" className="text-sm text-primary hover:text-primary/80 transition-colors">Forgot password?</Link>
+                    <button type="button" onClick={() => void handleForgotPassword()} className="text-sm text-primary hover:text-primary/80 transition-colors">Forgot password?</button>
                   </div>
                 </FormItem>
               )}

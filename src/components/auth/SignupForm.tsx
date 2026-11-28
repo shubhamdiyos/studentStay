@@ -13,8 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { UserPlus, Mail, Lock, Loader2 } from 'lucide-react';
 import Link from "next/link";
-// Use the mocked auth functions
 import { signUpWithEmail, signInWithGoogle } from "@/lib/firebase/auth";
+import { isFirebaseConfigured } from "@/lib/firebase/config";
 import { useToast } from "@/hooks/use-toast";
 
 // Placeholder icons for Google
@@ -52,30 +52,30 @@ export default function SignupForm() {
 
   const onSubmit = async (data: SignupFormValues) => {
     setIsLoading(true);
-    // Call the mock signUpWithEmail function
     const { user, error } = await signUpWithEmail(data.name, data.email, data.password);
     setIsLoading(false);
 
     if (error) {
       toast({
         title: "Sign Up Failed",
-        description: error, // Display error from mock auth function
+        description: error,
         variant: "destructive",
       });
     } else if (user) {
-      // Even though user data is returned, the mock doesn't log them in automatically
+      // Sign-up starts a session immediately (Firebase behaviour, and the
+      // demo fallback matches it), so there is no separate login step.
       toast({
-        title: "Sign Up Successful",
-        description: "Account created! Please log in with your new credentials.",
+        title: "Welcome to StudentStay",
+        description: `Account created — you are signed in as ${user.displayName || user.email}.`,
       });
-      router.push("/login"); // Redirect to login page after successful signup
+      router.push("/");
+      router.refresh();
     }
   };
 
   const handleSocialLogin = async (provider: 'google') => {
     setIsSocialLoading(provider);
     let result;
-    // Call the potentially mocked functions
     if (provider === 'google') {
       result = await signInWithGoogle();
     }
@@ -107,6 +107,12 @@ export default function SignupForm() {
            Create your account
          </CardTitle>
         <CardDescription className="text-muted-foreground text-sm">Join StudentStay to find your perfect accommodation.</CardDescription>
+        {!isFirebaseConfigured && (
+          <p className="mx-auto mt-3 max-w-xs rounded-md border border-dashed border-border bg-background px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+            <span className="font-semibold text-foreground">Demo mode.</span>{" "}
+            No Firebase project is configured, so accounts are stored only in this browser.
+          </p>
+        )}
       </CardHeader>
       <CardContent className="px-6 pb-6">
         <Form {...form}>

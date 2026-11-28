@@ -7,19 +7,63 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { BadgeCheck, Heart, Scale, UsersRound } from 'lucide-react';
+import { BadgeCheck, Building2, Heart, Loader2, Scale, UsersRound } from 'lucide-react';
 import { useAuth } from "@/hooks/useAuth";
+import { becomeHost, updateUserProfile } from "@/lib/firebase/auth";
 import { COMPARE_KEY, FAVORITES_KEY, readIdList } from "@/lib/property-utils";
 import { useToast } from "@/hooks/use-toast";
+
+const ROLE_LABELS: Record<string, string> = { student: 'Student', host: 'Host', admin: 'Admin' };
 
 export default function ProfilePage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [phone, setPhone] = useState("");
   const [university, setUniversity] = useState("Sharda University");
+  const [programme, setProgramme] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [isUpgrading, setIsUpgrading] = useState(false);
   const [favouritesCount, setFavouritesCount] = useState(0);
   const [compareCount, setCompareCount] = useState(0);
   const [recentCount, setRecentCount] = useState(0);
+
+  // Contact details read from the account document (users/{uid}).
+  useEffect(() => {
+    if (!user) return;
+    setPhone(user.phone ?? "");
+    if (user.university) setUniversity(user.university);
+    setProgramme(user.programme ?? "");
+  }, [user]);
+
+  const handleSaveDetails = async () => {
+    if (!user) {
+      toast({ title: "Sign in first", description: "Sign in so your details can be saved to your account." });
+      return;
+    }
+    setIsSaving(true);
+    const { error } = await updateUserProfile(user, { phone, university, programme });
+    setIsSaving(false);
+    if (error) {
+      toast({ title: "Could not save", description: error, variant: "destructive" });
+    } else {
+      toast({ title: "Details saved", description: "Your contact details are saved on your account." });
+    }
+  };
+
+  const handleBecomeHost = async () => {
+    if (!user) return;
+    setIsUpgrading(true);
+    const { error } = await becomeHost(user);
+    setIsUpgrading(false);
+    if (error) {
+      toast({ title: "Upgrade failed", description: error, variant: "destructive" });
+    } else {
+      toast({
+        title: "You are a host now",
+        description: "Your role is now Host. The dashboard for listing your place arrives in the next phase.",
+      });
+    }
+  };
 
   useEffect(() => {
     const sync = () => {
@@ -74,8 +118,13 @@ export default function ProfilePage() {
                   <p className="text-muted-foreground">{university}</p>
                   <p className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-primary">
                     <BadgeCheck className="h-4 w-4" />
-                    {user ? 'Signed in' : 'Browsing as guest'}
+                    {user ? `Signed in · ${ROLE_LABELS[user.role] ?? 'Student'}` : 'Browsing as guest'}
                   </p>
+                  {user?.isDemo && (
+                    <p className="mt-2 inline-block rounded-md border border-dashed border-border bg-background px-2.5 py-1 text-xs text-muted-foreground">
+                      Demo mode — this account is stored only in this browser.
+                    </p>
+                  )}
                 </div>
               </div>
               <dl className="mt-6 grid grid-cols-3 gap-3">
@@ -112,13 +161,50 @@ export default function ProfilePage() {
                 <Label htmlFor="university">University</Label>
                 <Input id="university" type="text" value={university} onChange={e => setUniversity(e.target.value)} className="bg-background" />
               </div>
-              <Button
-                onClick={() => toast({ title: "Saved on this device", description: "Your contact details were updated locally." })}
-              >
+              <div className="space-y-1.5">
+                <Label htmlFor="programme">Programme</Label>
+                <Input id="programme" type="text" value={programme} onChange={e => setProgramme(e.target.value)} placeholder="MCA, Computer Science" className="bg-background" />
+              </div>
+              <Button onClick={() => void handleSaveDetails()} disabled={isSaving}>
+                {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Update details
               </Button>
             </CardContent>
           </Card>
+
+          {/* Hosting */}
+          {user && user.role === 'student' && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 font-display text-xl">
+                  <Building2 className="h-5 w-5 text-primary" /> List a place near campus?
+                </CardTitle>
+                <CardDescription>
+                  Become a host to list rooms, PGs and flats. The upgrade is instant; every listing still passes
+                  review before it goes public.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button onClick={() => void handleBecomeHost()} disabled={isUpgrading}>
+                  {isUpgrading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Become a host
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+          {user && user.role !== 'student' && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 font-display text-xl">
+                  <Building2 className="h-5 w-5 text-primary" /> Hosting
+                </CardTitle>
+                <CardDescription>
+                  This account can host listings. The host dashboard — creating and editing listings — arrives in
+                  the next phase of the build.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          )}
         </div>
 
         {/* Roommate preferences pointer */}

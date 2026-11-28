@@ -32,6 +32,7 @@ import {
 import {
   doc,
   getDoc,
+  onSnapshot,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -434,11 +435,31 @@ export const onAuthChanged = (callback: (user: User | null) => void): (() => voi
       demoListeners.delete(callback);
     };
   }
-  return onAuthStateChanged(auth, fbUser => {
+  let profileUnsubscribe: (() => void) | null = null;
+  const unsubscribe = onAuthStateChanged(auth, fbUser => {
+    profileUnsubscribe?.();
+    profileUnsubscribe = null;
     if (!fbUser) {
       callback(null);
       return;
     }
-    void ensureUserProfile(fbUser).then(callback);
+    void ensureUserProfile(fbUser).then(initial => {
+      callback(initial);
+      // Keep the profile live: role upgrades and profile edits reflect
+      // without a reload (the auth listener alone would never refire).
+      if (db) {
+        profileUnsubscribe = onSnapshot(
+          doc(db, 'users', fbUser.uid),
+          snap => {
+            if (snap.exists()) callback(mergeUser(fbUser, snap.data() as UserDocData));
+          },
+          () => { /* keep the last known profile on listener errors */ },
+        );
+      }
+    });
   });
+  return () => {
+    profileUnsubscribe?.();
+    unsubscribe();
+  };
 };
