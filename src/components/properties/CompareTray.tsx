@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { Scale, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { COMPARE_KEY, readIdList, writeIdList } from '@/lib/property-utils';
-import { mockProperties } from '@/lib/mock-data';
+import { useCatalogue } from '@/hooks/useCatalogue';
 
 /** Floating tray that appears once the student has picked stays to compare. */
 export default function CompareTray() {
   const [ids, setIds] = useState<string[]>([]);
+  const { properties } = useCatalogue();
 
   useEffect(() => {
     const sync = () => setIds(readIdList(COMPARE_KEY));
@@ -21,7 +22,7 @@ export default function CompareTray() {
   if (ids.length === 0) return null;
 
   const titles = ids
-    .map(id => mockProperties.find(p => p.id === id)?.title)
+    .map(id => properties.find(p => p.id === id)?.title)
     .filter(Boolean) as string[];
 
   return (

@@ -1,0 +1,512 @@
+rules_version = '2';
+
+// StudentStay Firestore security rules.
+// Implements docs/ARCHITECTURE_V2.md §3–§5: role documents (student / host /
+// admin) are the authorisation source; the listing lifecycle state machine
+// is enforced per transition with field masks; private contact details sit
+// in a separate document because Firestore cannot do field-level reads.
+// Default is deny — anything not matched below is refused.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /* ------------------------------------------------------------ */
+    /* Helpers                                                       */
+    /* ------------------------------------------------------------ */
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function userDocExists() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(uid()));
+    }
+
+    function myRole() {
+      return get(/databases/$(database)/documents/users/$(uid())).data.role;
+    }
+
+    function isAdmin() {
+      return userDocExists() && myRole() == 'admin';
+    }
+
+    // Hosts and admins may own listings (admins keep all host capabilities,
+    // per the permission matrix in ARCHITECTURE_V2 §3).
+    function isHostRole() {
+      return userDocExists() && (myRole() == 'host' || myRole() == 'admin');
+    }
+
+    function emailVerified() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+
+    /* ------------------------------------------------------------ */
+    /* users/{uid} (+ favourites subcollection)                      */
+    /* Phone lives here and ONLY here. No list queries on users —    */
+    /* single-document gets by the owner or an admin, nothing else.  */
+    /* ------------------------------------------------------------ */
+
+    function validNewUser(d) {
+      return d.keys().hasAll(['role', 'displayName', 'email', 'emailVerified', 'status', 'createdAt'])
+        && d.role == 'student'
+        && d.status == 'active'
+        && d.email == request.auth.token.email
+        && d.emailVerified == request.auth.token.email_verified
+        && d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 80
+        && d.createdAt == request.time;
+    }
+
+    function validProfileFields(d) {
+      return d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 80
+        && (!('phone' in d) || (d.phone is string && d.phone.size() <= 20))
+        && (!('university' in d) || (d.university is string && d.university.size() <= 120))
+        && (!('programme' in d) || (d.programme is string && d.programme.size() <= 120));
+    }
+
+    // A user may edit their own profile fields — never role or status.
+    // The single exception is the documented self-service upgrade
+    // student → host (ARCHITECTURE_V2 §7); admin is never self-service.
+    function selfUserUpdate() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let keys = after.diff(before).affectedKeys();
+      return keys.hasOnly(['displayName', 'phone', 'university', 'programme', 'emailVerified', 'role'])
+        && (!keys.hasAny(['role']) || (before.role == 'student' && after.role == 'host'))
+        && (!keys.hasAny(['emailVerified']) || after.emailVerified == request.auth.token.email_verified)
+        && after.status == before.status
+        && after.email == before.email
+        && after.createdAt == before.createdAt
+        && validProfileFields(after);
+    }
+
+    match /users/{userId} {
+      allow get: if (signedIn() && userId == uid()) || isAdmin();
+      allow list: if false;
+
+      allow create: if signedIn() && userId == uid() && validNewUser(request.resource.data);
+
+      allow update: if (signedIn() && userId == uid() && selfUserUpdate())
+        // Admins may suspend / reinstate and change roles; identity fields stay immutable.
+        || (isAdmin()
+          && request.resource.data.email == resource.data.email
+          && request.resource.data.createdAt == resource.data.createdAt);
+
+      allow delete: if false;
+
+      match /favourites/{listingId} {
+        allow get, list: if signedIn() && userId == uid();
+        allow create: if signedIn() && userId == uid()
+          && request.resource.data.keys().hasOnly(['addedAt'])
+          && request.resource.data.addedAt == request.time;
+        allow update: if false;
+        allow delete: if signedIn() && userId == uid();
+      }
+    }
+
+    /* ------------------------------------------------------------ */
+    /* listings/{id} (+ private/details, + reviews)                  */
+    /* ------------------------------------------------------------ */
+
+    function validListingShape(d) {
+      return d.title is string && d.title.size() >= 1 && d.title.size() <= 90
+        && d.description is string && d.description.size() <= 4000
+        && d.type in ['PG', 'Apartment', 'Room', 'House', 'Hostel']
+        && d.gender in ['Boys', 'Girls', 'Co-ed']
+        && d.furnishing in ['Fully Furnished', 'Semi Furnished', 'Unfurnished']
+        && d.occupancy is int && d.occupancy >= 1 && d.occupancy <= 20
+        && d.price is number && d.price >= 500 && d.price <= 100000
+        && d.amenities is list && d.amenities.size() <= 30
+        && d.photos is list && d.photos.size() <= 10
+        && d.area is string && d.area.size() >= 1 && d.area.size() <= 80
+        && d.location is map
+        && d.location.lat is number && d.location.lat >= -90 && d.location.lat <= 90
+        && d.location.lng is number && d.location.lng >= -180 && d.location.lng <= 180
+        && d.distanceKm is number && d.distanceKm >= 0 && d.distanceKm <= 100
+        && (!('deposit' in d) || (d.deposit is number && d.deposit >= 0 && d.deposit <= 500000))
+        && (!('billsIncluded' in d) || d.billsIncluded is bool)
+        && d.hostDisplayName is string && d.hostDisplayName.size() <= 80;
+    }
+
+    // Completeness guard for entering review (ARCHITECTURE_V2 §4),
+    // re-checked here so a direct client write cannot skip it.
+    function completeForReview(d) {
+      return d.photos.size() >= 3
+        && d.price > 0
+        && d.description.size() >= 50
+        && d.keys().hasAll(['type', 'gender', 'furnishing', 'location']);
+    }
+
+    function hostEditableKeys() {
+      return ['title', 'description', 'type', 'gender', 'furnishing', 'occupancy',
+        'price', 'deposit', 'billsIncluded', 'amenities', 'area', 'location',
+        'distanceKm', 'photos', 'hostDisplayName', 'hostAvatarUrl', 'hostRole',
+        'hostSince', 'status', 'updatedAt'];
+    }
+
+    // The host side of the lifecycle state machine. Substantive fields are
+    // price, photos, location, type, occupancy (ARCHITECTURE_V2 §4): a
+    // substantive edit to a published listing must re-enter review.
+    function hostTransitionOk() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let substantiveChanged = after.diff(before).affectedKeys()
+        .hasAny(['price', 'photos', 'location', 'type', 'occupancy']);
+      return (before.status == 'draft'
+          && (after.status == 'draft'
+            || (after.status == 'pending_review' && completeForReview(after))))
+        || (before.status == 'pending_review'
+          && (after.status == 'pending_review' || after.status == 'draft'))
+        || (before.status == 'rejected'
+          && (after.status == 'rejected' || after.status == 'draft'
+            || (after.status == 'pending_review' && completeForReview(after))))
+        || (before.status == 'published'
+          && (after.status == 'draft'
+            || after.status == 'pending_review'
+            || (after.status == 'published' && !substantiveChanged)));
+    }
+
+    function hostListingUpdate() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return after.hostId == before.hostId
+        && after.diff(before).affectedKeys().hasOnly(hostEditableKeys())
+        && after.updatedAt == request.time
+        && after.createdAt == before.createdAt
+        && validListingShape(after)
+        && hostTransitionOk();
+    }
+
+    match /listings/{listingId} {
+      // Public reads match published listings only; a listing is otherwise
+      // visible to its host and to admins. For list queries Firestore
+      // requires the query to constrain a branch of this rule (e.g.
+      // where('status','==','published') or where('hostId','==',uid)).
+      allow get, list: if resource.data.status == 'published'
+        || (signedIn() && resource.data.hostId == uid())
+        || isAdmin();
+
+      allow create: if isHostRole()
+        && request.resource.data.hostId == uid()
+        && request.resource.data.status == 'draft'
+        && request.resource.data.verified == false
+        && request.resource.data.reportCount == 0
+        && request.resource.data.ratingAvg == 0
+        && request.resource.data.ratingCount == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && validListingShape(request.resource.data);
+
+      allow update: if (signedIn() && resource.data.hostId == uid() && hostListingUpdate())
+        // Admins run the moderation side of the state machine (approve,
+        // reject, suspend, release, verify). hostId stays immutable.
+        || (isAdmin()
+          && request.resource.data.hostId == resource.data.hostId
+          && request.resource.data.updatedAt == request.time
+          && validListingShape(request.resource.data));
+
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.hostId == uid()
+          && resource.data.status in ['draft', 'rejected']);
+
+      /* -------- listings/{id}/private/details -------- */
+      // Precise address + host phone. Readable by the owner host, admins,
+      // and a student with an open/responded enquiry on this listing.
+      // Enquiry ids are deterministic ({listingId}__{studentId}) so this
+      // relationship check is a path lookup, not a query.
+      match /private/{docId} {
+        function parentListing() {
+          return get(/databases/$(database)/documents/listings/$(listingId)).data;
+        }
+        function isOwnerHost() {
+          return signedIn() && parentListing().hostId == uid();
+        }
+        function isEnquiryParticipant() {
+          let path = /databases/$(database)/documents/enquiries/$(listingId + '__' + uid());
+          return signedIn()
+            && exists(path)
+            && get(path).data.studentId == uid()
+            && get(path).data.status in ['open', 'responded'];
+        }
+        function validDetails(d) {
+          return d.addressLine is string && d.addressLine.size() <= 300
+            && (!('hostPhone' in d) || (d.hostPhone is string && d.hostPhone.size() <= 20))
+            && (!('landmarkNotes' in d) || (d.landmarkNotes is string && d.landmarkNotes.size() <= 500));
+        }
+
+        allow get: if docId == 'details' && (isOwnerHost() || isAdmin() || isEnquiryParticipant());
+        allow list: if false;
+        allow create, update: if docId == 'details'
+          && (isOwnerHost() || isAdmin())
+          && validDetails(request.resource.data);
+        allow delete: if docId == 'details' && (isOwnerHost() || isAdmin());
+      }
+
+      /* -------- listings/{id}/reviews/{authorUid} -------- */
+      // The document id IS the author uid: one review per user per listing
+      // is enforced by the storage shape, not by a check that can race.
+      match /reviews/{authorUid} {
+        allow get, list: if resource.data.status == 'published'
+          || (signedIn() && authorUid == uid())
+          || isAdmin();
+
+        allow create: if signedIn()
+          && authorUid == uid()
+          && get(/databases/$(database)/documents/listings/$(listingId)).data.status == 'published'
+          && request.resource.data.status == 'published'
+          && request.resource.data.stayVerified == false
+          && (!('seed' in request.resource.data) || request.resource.data.seed == false)
+          && request.resource.data.authorName is string
+          && request.resource.data.authorName.size() >= 1
+          && request.resource.data.authorName.size() <= 80
+          && (!('programme' in request.resource.data)
+            || (request.resource.data.programme is string && request.resource.data.programme.size() <= 120))
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time;
+
+        // Authors may edit for 7 days (aggregates adjust in the same
+        // transaction client-side; the delta is validated in Phase 4
+        // actions). Admins may only flip status (moderation).
+        allow update: if (signedIn() && authorUid == uid()
+            && request.time < resource.data.createdAt + duration.value(7, 'd')
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['rating', 'text', 'editedAt', 'status'])
+            && request.resource.data.status in ['published', 'removed']
+            && request.resource.data.rating is int
+            && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+            && request.resource.data.text is string
+            && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
+            && request.resource.data.editedAt == request.time)
+          || (isAdmin()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+
+        allow delete: if isAdmin();
+      }
+    }
+
+    /* ------------------------------------------------------------ */
+    /* enquiries/{id} (+ messages)                                   */
+    /* Ids are deterministic: {listingId}__{studentId} — one thread  */
+    /* per (student, listing) pair, enforced by shape (THREAT_MODEL  */
+    /* Flow 3), and it makes the private-details relationship check */
+    /* above a simple path lookup. Admins deliberately cannot read  */
+    /* threads (ARCHITECTURE_V2 §3).                                 */
+    /* ------------------------------------------------------------ */
+
+    match /enquiries/{enquiryId} {
+      function isParticipant() {
+        return signedIn()
+          && (resource.data.studentId == uid() || resource.data.hostId == uid());
+      }
+
+      allow get: if isParticipant();
+      allow list: if signedIn()
+        && (resource.data.studentId == uid() || resource.data.hostId == uid());
+
+      allow create: if emailVerified()
+        && request.resource.data.studentId == uid()
+        && enquiryId == request.resource.data.listingId + '__' + uid()
+        && get(/databases/$(database)/documents/listings/$(request.resource.data.listingId)).data.status == 'published'
+        && get(/databases/$(database)/documents/listings/$(request.resource.data.listingId)).data.hostId == request.resource.data.hostId
+        && request.resource.data.status == 'open'
+        && request.resource.data.listingSnapshot is map
+        && request.resource.data.listingSnapshot.title is string
+        && request.resource.data.listingSnapshot.title.size() <= 90
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.lastMessageAt == request.time;
+
+      allow update: if isParticipant()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'lastMessageAt', 'lastMessagePreview', 'studentUnread', 'hostUnread'])
+        && request.resource.data.listingId == resource.data.listingId
+        && request.resource.data.studentId == resource.data.studentId
+        && request.resource.data.hostId == resource.data.hostId
+        && (!('lastMessagePreview' in request.resource.data)
+          || (request.resource.data.lastMessagePreview is string
+            && request.resource.data.lastMessagePreview.size() <= 200))
+        && ((resource.data.status == 'open' && request.resource.data.status in ['open', 'responded', 'closed', 'spam'])
+          || (resource.data.status == 'responded' && request.resource.data.status in ['responded', 'closed', 'spam'])
+          || (resource.data.status == 'closed' && request.resource.data.status in ['closed', 'open'])
+          || (resource.data.status == 'spam' && request.resource.data.status == 'spam'));
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        function parentEnquiry() {
+          return get(/databases/$(database)/documents/enquiries/$(enquiryId)).data;
+        }
+        function isThreadParticipant() {
+          return signedIn()
+            && (parentEnquiry().studentId == uid() || parentEnquiry().hostId == uid());
+        }
+
+        allow get, list: if isThreadParticipant();
+
+        // Clients may only write plain text messages as themselves;
+        // 'system' messages are written by server actions (Phase 5).
+        allow create: if isThreadParticipant()
+          && request.resource.data.senderId == uid()
+          && request.resource.data.kind == 'text'
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.createdAt == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+
+    /* ------------------------------------------------------------ */
+    /* roommateProfiles/{uid}                                        */
+    /* Reciprocity: a published profile is readable only by signed-  */
+    /* in users who have their own profile published. Profiles      */
+    /* carry no contact details by design.                           */
+    /* ------------------------------------------------------------ */
+
+    match /roommateProfiles/{profileId} {
+      function requesterPublished() {
+        return signedIn()
+          && exists(/databases/$(database)/documents/roommateProfiles/$(uid()))
+          && get(/databases/$(database)/documents/roommateProfiles/$(uid())).data.published == true;
+      }
+
+      function validRoommate(d) {
+        return d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 80
+          && d.programme is string && d.programme.size() <= 120
+          && d.gender in ['Male', 'Female']
+          && d.area is string && d.area.size() <= 80
+          && (!('bio' in d) || (d.bio is string && d.bio.size() <= 500))
+          && (!('avatarUrl' in d) || (d.avatarUrl is string && d.avatarUrl.size() <= 500))
+          && d.published is bool
+          && d.preferences is map
+          && d.preferences.budgetMax is number
+          && d.preferences.budgetMax >= 1000 && d.preferences.budgetMax <= 100000;
+      }
+
+      allow get: if (signedIn() && profileId == uid())
+        || isAdmin()
+        || (resource.data.published == true && requesterPublished());
+      allow list: if isAdmin()
+        || (resource.data.published == true && requesterPublished());
+
+      allow create, update: if signedIn() && profileId == uid()
+        && validRoommate(request.resource.data)
+        && (!('seed' in request.resource.data) || request.resource.data.seed == false);
+
+      allow delete: if (signedIn() && profileId == uid()) || isAdmin();
+    }
+
+    /* ------------------------------------------------------------ */
+    /* reports/{id} — admin-only reads; the reported content travels */
+    /* with the report so admins never need thread access.           */
+    /* ------------------------------------------------------------ */
+
+    match /reports/{reportId} {
+      allow get, list: if isAdmin();
+
+      allow create: if signedIn()
+        && request.resource.data.reporterId == uid()
+        && request.resource.data.status == 'open'
+        && request.resource.data.targetType in ['listing', 'review', 'user', 'message']
+        && request.resource.data.targetId is string
+        && request.resource.data.targetId.size() <= 128
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() >= 1 && request.resource.data.reason.size() <= 100
+        && (!('details' in request.resource.data)
+          || (request.resource.data.details is string && request.resource.data.details.size() <= 1000))
+        && (!('snapshot' in request.resource.data)
+          || (request.resource.data.snapshot is map && request.resource.data.snapshot.size() <= 20))
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'handledBy', 'handledAt'])
+        && request.resource.data.status in ['open', 'actioned', 'dismissed'];
+
+      allow delete: if false;
+    }
+
+    /* ------------------------------------------------------------ */
+    /* rateLimits/{key} — one counter doc per (scope, subject, day). */
+    /* A caller may only touch counters keyed to their own uid, and */
+    /* the day counter may only move upward from a client. IP- and  */
+    /* global-scoped counters are written by server actions / the   */
+    /* admin (Phase 6 wires the budgets in ARCHITECTURE_V2 §6.2).   */
+    /* ------------------------------------------------------------ */
+
+    match /rateLimits/{key} {
+      function ownCounterKey() {
+        return signedIn() && key.matches('.*_u_' + uid() + '_.*');
+      }
+      function validCounter(d) {
+        return d.dayCount is int && d.dayCount >= 0
+          && d.minuteCount is int && d.minuteCount >= 0
+          && d.minuteWindowStart is timestamp
+          && d.updatedAt == request.time;
+      }
+
+      allow get: if isAdmin() || ownCounterKey();
+      allow list: if false;
+      allow create: if isAdmin() || (ownCounterKey() && validCounter(request.resource.data));
+      allow update: if isAdmin()
+        || (ownCounterKey()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['dayCount', 'minuteCount', 'minuteWindowStart', 'updatedAt'])
+          && request.resource.data.dayCount >= resource.data.dayCount
+          && validCounter(request.resource.data));
+      allow delete: if false;
+    }
+
+    /* ------------------------------------------------------------ */
+    /* aiCache/{sha256} — written and read by the search server      */
+    /* action only (Phase 6). Entries contain normalised query text, */
+    /* so clients get no direct access at all.                       */
+    /* ------------------------------------------------------------ */
+
+    match /aiCache/{cacheId} {
+      allow get, list, create, update, delete: if false;
+    }
+
+    /* ------------------------------------------------------------ */
+    /* auditLog/{id} — append-only. Moderation actions write it      */
+    /* carrying the admin's token; rules verify the admin role.      */
+    /* ------------------------------------------------------------ */
+
+    match /auditLog/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.actorId == uid()
+        && request.resource.data.action is string
+        && request.resource.data.action.size() >= 1 && request.resource.data.action.size() <= 80
+        && request.resource.data.targetType is string
+        && request.resource.data.targetType.size() <= 40
+        && request.resource.data.targetId is string
+        && request.resource.data.targetId.size() <= 128
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    /* ------------------------------------------------------------ */
+    /* meta/{docId} — platform counters (meta/stats) read by the     */
+    /* admin dashboard only; maintained by actions.                  */
+    /* ------------------------------------------------------------ */
+
+    match /meta/{docId} {
+      allow get: if isAdmin();
+      allow list: if false;
+      allow create, update: if isAdmin();
+      allow delete: if false;
+    }
+
+    /* Default deny. */
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

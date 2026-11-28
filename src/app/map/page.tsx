@@ -2,24 +2,28 @@
 
 import Link from 'next/link';
 import InteractiveMap from '@/components/map/InteractiveMap';
-import { mockProperties } from '@/lib/mock-data';
+import { useCatalogue } from '@/hooks/useCatalogue';
 import { BadgeCheck, Info, MapPin, Star } from 'lucide-react';
 import { formatINR } from '@/lib/property-utils';
-
-const mapProperties = mockProperties.map(p => ({
-  id: p.id,
-  title: p.title,
-  location: p.location,
-  propertyTitle: p.title,
-}));
-
-const byDistance = [...mockProperties].sort(
-  (a, b) => a.distanceToCampusKm - b.distanceToCampusKm,
-);
 
 export default function MapPage() {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const shardaUniversityLocation = { lat: 28.4733, lng: 77.4822 }; // Sharda University main gate
+
+  /* The map reuses the same cached catalogue payload as the board —
+   * no extra reads (docs/ARCHITECTURE_V2.md §6.3). */
+  const { properties, loading } = useCatalogue();
+
+  const mapProperties = properties.map(p => ({
+    id: p.id,
+    title: p.title,
+    location: p.location,
+    propertyTitle: p.title,
+  }));
+
+  const byDistance = [...properties].sort(
+    (a, b) => a.distanceToCampusKm - b.distanceToCampusKm,
+  );
 
   return (
     <div className="container mx-auto px-4 py-10 md:py-14">
@@ -52,6 +56,7 @@ export default function MapPage() {
       {/* Distance ledger — useful with or without the interactive map. */}
       <section className="mt-10" aria-label="Stays by distance from campus">
         <h2 className="font-display text-2xl font-semibold">The distance ledger</h2>
+        {loading && <p className="mt-5 text-muted-foreground">Loading the board…</p>}
         <ol className="mt-5 overflow-hidden rounded-lg border border-border bg-card">
           {byDistance.map((p, i) => (
             <li key={p.id} className={i !== 0 ? 'border-t border-dashed border-border' : ''}>
