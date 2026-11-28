@@ -25,9 +25,10 @@
 .DS_Store
 *.pem
 
-# local env files
-.env.local
-.env.*.local
+# local env files — never commit real credentials
+.env
+.env.*
+!.env.example
 
 # Log files
 npm-debug.log*
