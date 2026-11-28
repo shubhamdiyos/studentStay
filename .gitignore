@@ -47,4 +47,5 @@ pnpm-debug.log*
 
 # Firebase
 firebase-debug.log
+firestore-debug.log
 firebase-debug.*.log
