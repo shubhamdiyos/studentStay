@@ -1,0 +1,50 @@
+rules_version = '2';
+
+// StudentStay Firebase Storage rules.
+// Mirrors the Firestore listing rules (docs/ARCHITECTURE_V2.md §5.4 / §9):
+// listing photos live under listings/{listingId}/… and only that listing's
+// host may write them; uploads are images only (SVG refused outright) and
+// capped at 5 MB — the client-side compressor targets ≈350 KB, so the cap
+// is a backstop, not the norm. Avatars live under avatars/{uid}/… .
+// Everything else is denied.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isImageUpload() {
+      return request.resource.contentType.matches('image/(jpeg|png|webp)')
+        && request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    function listingHostId(listingId) {
+      return firestore.get(/databases/(default)/documents/listings/$(listingId)).data.hostId;
+    }
+
+    // Listing photos.
+    match /listings/{listingId}/{photoId} {
+      allow read: if true;
+      allow create, update: if signedIn()
+        && listingHostId(listingId) == request.auth.uid
+        && isImageUpload();
+      allow delete: if signedIn()
+        && listingHostId(listingId) == request.auth.uid;
+    }
+
+    // Profile avatars.
+    match /avatars/{userId}/{fileName} {
+      allow read: if true;
+      allow create, update: if signedIn()
+        && userId == request.auth.uid
+        && isImageUpload();
+      allow delete: if signedIn() && userId == request.auth.uid;
+    }
+
+    // Default deny.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
