@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { BadgeCheck, Scale, Star, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { mockProperties } from '@/lib/mock-data';
+import { useCatalogue } from '@/hooks/useCatalogue';
 import type { Property } from '@/lib/types';
 import { COMPARE_KEY, formatINR, readIdList, writeIdList } from '@/lib/property-utils';
 import { amenityIcons } from '@/components/properties/amenityIcons';
@@ -23,11 +23,14 @@ function bestIds(properties: Property[], pick: (p: Property) => number, mode: 'm
 function CompareInner() {
   const searchParams = useSearchParams();
   const [ids, setIds] = useState<string[]>([]);
+  const { properties: catalogue, loading } = useCatalogue();
 
   useEffect(() => {
     const fromParam = searchParams.get('ids');
     if (fromParam) {
-      const parsed = fromParam.split(',').filter(id => mockProperties.some(p => p.id === id)).slice(0, 3);
+      // Unknown ids are dropped by the catalogue lookup below once the
+      // catalogue resolves (it is synchronous in demo mode).
+      const parsed = fromParam.split(',').filter(Boolean).slice(0, 3);
       if (parsed.length > 0) {
         setIds(parsed);
         return;
@@ -42,8 +45,8 @@ function CompareInner() {
   }, [searchParams]);
 
   const properties = useMemo(
-    () => ids.map(id => mockProperties.find(p => p.id === id)).filter(Boolean) as Property[],
-    [ids],
+    () => ids.map(id => catalogue.find(p => p.id === id)).filter(Boolean) as Property[],
+    [ids, catalogue],
   );
 
   const remove = (id: string) => {
@@ -136,7 +139,7 @@ function CompareInner() {
       {properties.length === 0 ? (
         <div className="mt-10 flex flex-col items-center rounded-lg border border-dashed border-border bg-card px-6 py-14 text-center">
           <Scale className="h-10 w-10 text-muted-foreground" />
-          <p className="mt-3 font-medium">Your compare tray is empty</p>
+          <p className="mt-3 font-medium">{loading ? 'Loading your comparison…' : 'Your compare tray is empty'}</p>
           <p className="mt-1 max-w-md text-sm text-muted-foreground">
             Tap the scales icon on any listing to add it here — up to three
             stays at a time.

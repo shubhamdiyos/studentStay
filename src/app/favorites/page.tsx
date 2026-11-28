@@ -8,7 +8,7 @@ import { Heart } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import type { PropertyCardData } from '@/lib/types';
-import { mockProperties } from '@/lib/mock-data';
+import { useCatalogue } from '@/hooks/useCatalogue';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FAVORITES_KEY, readIdList, toCardData } from '@/lib/property-utils';
 
@@ -29,15 +29,14 @@ const PropertyListSkeleton = ({ count = 4 }: { count?: number }) => (
 
 export default function FavoritesPage() {
   const [favoriteProperties, setFavoriteProperties] = useState<PropertyCardData[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { properties, loading: isLoading } = useCatalogue();
 
   useEffect(() => {
     const sync = () => {
       const ids = readIdList(FAVORITES_KEY);
       setFavoriteProperties(
-        mockProperties.filter(p => ids.includes(p.id)).map(p => toCardData(p)),
+        properties.filter(p => ids.includes(p.id)).map(p => toCardData(p)),
       );
-      setIsLoading(false);
     };
     sync();
     const handleStorageChange = (event: StorageEvent) => {
@@ -45,7 +44,7 @@ export default function FavoritesPage() {
     };
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
+  }, [properties]);
 
   return (
     <div className="container mx-auto px-4 py-10 md:py-14">

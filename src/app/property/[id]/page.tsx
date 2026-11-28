@@ -3,7 +3,9 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { mockProperties } from '@/lib/mock-data';
+import { useCatalogue } from '@/hooks/useCatalogue';
+import { getListingReviews } from '@/lib/listings';
+import type { PropertyReview } from '@/lib/types';
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -56,8 +58,24 @@ export default function PropertyDetailPage() {
   const [activePhoto, setActivePhoto] = useState(0);
   const [isFavorite, setIsFavorite] = useState(false);
   const [inCompare, setInCompare] = useState(false);
+  const [reviews, setReviews] = useState<PropertyReview[]>([]);
 
-  const property = mockProperties.find(p => p.id === propertyId);
+  /* The catalogue: seed dataset in demo mode, published Firestore
+   * listings when configured. Reviews live in their own subcollection,
+   * so they load separately (seed reviews in demo mode). */
+  const { properties, loading } = useCatalogue();
+  const property = properties.find(p => p.id === propertyId);
+
+  useEffect(() => {
+    if (!property) return;
+    let live = true;
+    void getListingReviews(property.id).then(fetched => {
+      if (live) setReviews(fetched);
+    });
+    return () => {
+      live = false;
+    };
+  }, [property]);
 
   useEffect(() => {
     if (!property) return;
@@ -74,10 +92,18 @@ export default function PropertyDetailPage() {
   const similar = useMemo(() => {
     if (!property) return [];
     return rankProperties(
-      mockProperties.filter(p => p.id !== property.id),
+      properties.filter(p => p.id !== property.id),
       { types: [property.type], preferredAmenities: property.amenities },
     ).slice(0, 4);
-  }, [property]);
+  }, [property, properties]);
+
+  if (loading && !property) {
+    return (
+      <div className="container mx-auto px-4 py-16 text-center">
+        <p className="font-display text-2xl italic text-muted-foreground">Loading this stay…</p>
+      </div>
+    );
+  }
 
   if (!property) {
     return (
@@ -96,7 +122,7 @@ export default function PropertyDetailPage() {
   }
 
   const meanRating =
-    mockProperties.reduce((s, p) => s + p.rating, 0) / mockProperties.length;
+    properties.reduce((s, p) => s + p.rating, 0) / properties.length;
   const { score, breakdown } = scoreProperty(property, TYPICAL_PROFILE, meanRating);
 
   const toggleFavorite = () => {
@@ -221,13 +247,13 @@ export default function PropertyDetailPage() {
           </div>
 
           {/* Reviews */}
-          {property.reviews.length > 0 && (
+          {reviews.length > 0 && (
             <div className="mt-8">
               <h2 className="font-display text-2xl font-semibold">
                 Resident reviews
               </h2>
               <div className="mt-4 space-y-4">
-                {property.reviews.map((review, i) => (
+                {reviews.map((review, i) => (
                   <figure key={i} className="rounded-lg border border-border bg-card p-5">
                     <div className="flex items-center gap-1" aria-label={`${review.rating} out of 5 stars`}>
                       {Array.from({ length: 5 }).map((_, s) => (

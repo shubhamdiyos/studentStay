@@ -21,7 +21,7 @@ import {
   UsersRound,
   X,
 } from 'lucide-react';
-import { mockProperties } from '@/lib/mock-data';
+import { useCatalogue } from '@/hooks/useCatalogue';
 import type { PropertyCardData } from '@/lib/types';
 import {
   DEFAULT_FILTERS,
@@ -78,16 +78,21 @@ export default function HomePage() {
   const [recentlyViewed, setRecentlyViewed] = useState<PropertyCardData[]>([]);
   const resultsRef = useRef<HTMLDivElement>(null);
 
+  /* The catalogue: the seed dataset in demo mode, the published
+   * Firestore listings (via the cached /api/catalogue payload) when a
+   * Firebase project is configured. Ranking is the same engine either way. */
+  const { properties, loading } = useCatalogue();
+
   /* Recommendations are computed locally with the ranking engine: instant,
    * deterministic, and identical to what the server action returns. */
   const recommended = useMemo(
-    () => rankProperties(mockProperties, DEFAULT_PROFILE).slice(0, 8),
-    [],
+    () => rankProperties(properties, DEFAULT_PROFILE).slice(0, 8),
+    [properties],
   );
 
   const neighbourhoods = useMemo(() => {
     const byArea = new Map<string, { count: number; minPrice: number }>();
-    for (const p of mockProperties) {
+    for (const p of properties) {
       const area = p.location.address.split(',')[0];
       const entry = byArea.get(area) ?? { count: 0, minPrice: Infinity };
       entry.count += 1;
@@ -98,14 +103,14 @@ export default function HomePage() {
       .map(([area, v]) => ({ area, ...v }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 8);
-  }, []);
+  }, [properties]);
 
   const browseBase = useMemo(
     () =>
       areaFilter
-        ? mockProperties.filter(p => p.location.address.startsWith(areaFilter))
-        : mockProperties,
-    [areaFilter],
+        ? properties.filter(p => p.location.address.startsWith(areaFilter))
+        : properties,
+    [areaFilter, properties],
   );
 
   const browseFiltered = useMemo(
@@ -130,7 +135,7 @@ export default function HomePage() {
       const ids: string[] = raw ? JSON.parse(raw) : [];
       setRecentlyViewed(
         ids
-          .map(id => mockProperties.find(p => p.id === id))
+          .map(id => properties.find(p => p.id === id))
           .filter(Boolean)
           .slice(0, 4)
           .map(p => toCardData(p!)),
@@ -138,13 +143,13 @@ export default function HomePage() {
     } catch {
       setRecentlyViewed([]);
     }
-  }, []);
+  }, [properties]);
 
   const runSearch = async (query: string) => {
     setIsSearching(true);
     try {
       const response = await performAiSearch({ query });
-      const byId = new Map(mockProperties.map(p => [p.id, p]));
+      const byId = new Map(properties.map(p => [p.id, p]));
       const ranked: RankedProperty[] = response.results
         .filter(r => byId.has(r.id))
         .map(r => ({ property: byId.get(r.id)!, score: r.score, breakdown: r.breakdown }));
@@ -152,7 +157,7 @@ export default function HomePage() {
     } catch {
       // The action is designed never to throw; if the network itself fails,
       // run the identical engine locally rather than showing an error.
-      const ranked = rankProperties(mockProperties, parseNaturalQuery(query));
+      const ranked = rankProperties(properties, parseNaturalQuery(query));
       setSearch({ query, ranked, source: 'ranker', relaxed: false });
     } finally {
       setIsSearching(false);
@@ -162,8 +167,8 @@ export default function HomePage() {
     }
   };
 
-  const verifiedCount = mockProperties.filter(p => p.verified).length;
-  const minPrice = Math.min(...mockProperties.map(p => p.price));
+  const verifiedCount = properties.filter(p => p.verified).length;
+  const minPrice = properties.length ? Math.min(...properties.map(p => p.price)) : 0;
 
   return (
     <div className="container mx-auto px-4">
@@ -178,9 +183,15 @@ export default function HomePage() {
           black box, and never a random number.
         </p>
         <div className="rise rise-2 mt-6 flex flex-wrap items-center justify-center gap-2">
-          <span className="chip figure">{mockProperties.length} stays listed</span>
-          <span className="chip figure">{verifiedCount} physically verified</span>
-          <span className="chip figure">from {formatINR(minPrice)}/month</span>
+          {loading ? (
+            <span className="chip figure">Loading the board…</span>
+          ) : (
+            <>
+              <span className="chip figure">{properties.length} stays listed</span>
+              <span className="chip figure">{verifiedCount} physically verified</span>
+              <span className="chip figure">from {formatINR(minPrice)}/month</span>
+            </>
+          )}
         </div>
       </header>
 
@@ -279,7 +290,11 @@ export default function HomePage() {
           filters below and watch the order — and the scores — change with them.
         </p>
         <div className="mt-8">
-          <PropertyList properties={recommended.map(r => toCardData(r.property, r))} />
+          {loading ? (
+            <p className="text-muted-foreground">Loading the board…</p>
+          ) : (
+            <PropertyList properties={recommended.map(r => toCardData(r.property, r))} />
+          )}
         </div>
 
         {/* How the score works — a ruled table, not a black box. */}
@@ -337,7 +352,9 @@ export default function HomePage() {
           </div>
         )}
 
-        {browseCards.length > 0 ? (
+        {loading ? (
+          <p className="mt-8 text-muted-foreground">Loading the board…</p>
+        ) : browseCards.length > 0 ? (
           <div className="mt-8">
             <PropertyList properties={browseCards} />
           </div>
