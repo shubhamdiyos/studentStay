@@ -46,6 +46,13 @@ export interface Property {
   /** Kilometres from the Sharda University main gate, derived from the
    *  coordinates with the haversine formula when the dataset is built. */
   distanceToCampusKm: number;
+  /** Optional commercial / availability fields (Phase 2 host listings).
+   *  The seed dataset does not carry them; host-created Firestore
+   *  listings may. */
+  deposit?: number; // INR, refundable security deposit
+  billsIncluded?: boolean;
+  bedsAvailable?: number;
+  moveInFrom?: string; // ISO date (yyyy-mm-dd) or 'Immediate'
   verified: boolean; // physically verified by the StudentStay team
   rating: number; // mean resident rating, 0..5
   reviewsCount: number;
