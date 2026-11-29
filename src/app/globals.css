@@ -3,34 +3,38 @@
 @tailwind utilities;
 
 /*
- * StudentStay design world — "the campus noticeboard".
- * Warm paper, deep pine ink, one marigold signal colour. Display type is
- * Newsreader (an editorial serif with ink in it), UI text is Public Sans,
- * and every figure that matters — price, distance, rating, match score —
- * is set in IBM Plex Mono with tabular numerals, like a printed prospectus.
- * No gradients, no glass, no glow. Depth comes from paper layers, hairline
+ * StudentStay design world — "the campus noticeboard", v3 (editorial).
+ * Paper washed with pine, deep pine ink, one marigold signal colour.
+ * Display type is Newsreader set UPRIGHT — an editorial serif with ink
+ * in it; italics live only inside body copy and pull-quotes, never in
+ * headlines. UI text is Public Sans, and every figure that matters —
+ * price, distance, rating, match score — is set in IBM Plex Mono with
+ * tabular numerals, like a printed prospectus. Pine is a dominant
+ * ground, not an accent: the hero, section bands and the footer sit on
+ * deep pine, and paper is the reading ground between them. No
+ * gradients, no glass, no glow. Depth comes from paper layers, hairline
  * rules and one soft offset shadow.
  */
 
 @layer base {
   :root {
-    --background: 44 41% 93%; /* warm paper #F6F1E5 */
+    --background: 148 15% 92%; /* paper washed with pine #E3EAE5 */
     --foreground: 158 24% 13%; /* pine ink */
 
-    --card: 45 52% 97%; /* lighter paper #FCF9F1 */
+    --card: 150 24% 97%; /* lifted paper #F6F9F6 */
     --card-foreground: 158 24% 13%;
 
-    --popover: 45 52% 97%;
+    --popover: 150 24% 97%;
     --popover-foreground: 158 24% 13%;
 
     --primary: 154 52% 21%; /* deep pine */
-    --primary-foreground: 44 41% 95%;
+    --primary-foreground: 148 22% 94%;
 
-    --secondary: 42 30% 87%; /* sand */
+    --secondary: 148 13% 86%; /* pale sage */
     --secondary-foreground: 158 20% 22%;
 
-    --muted: 42 26% 89%;
-    --muted-foreground: 155 13% 35%;
+    --muted: 148 11% 88%;
+    --muted-foreground: 155 14% 31%;
 
     --accent: 36 95% 42%; /* marigold — the signal colour */
     --accent-foreground: 45 55% 9%; /* ink on marigold, never white */
@@ -38,8 +42,8 @@
     --destructive: 4 66% 42%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 40 22% 79%;
-    --input: 40 22% 74%;
+    --border: 150 12% 76%;
+    --input: 150 12% 70%;
     --ring: 154 52% 21%;
 
     --radius: 0.625rem;
@@ -47,10 +51,10 @@
     --chart-1: 154 52% 21%;
     --chart-2: 36 95% 42%;
     --chart-3: 16 55% 48%;
-    --chart-4: 42 30% 60%;
+    --chart-4: 148 20% 55%;
     --chart-5: 158 18% 40%;
 
-    --sidebar-background: 45 52% 97%;
+    --sidebar-background: 150 24% 97%;
     --sidebar-foreground: 158 24% 13%;
     --sidebar-primary: hsl(var(--primary));
     --sidebar-primary-foreground: hsl(var(--primary-foreground));
@@ -63,19 +67,19 @@
   .dark {
     /* The same noticeboard after lights-out: deep pine, lamplit marigold. */
     --background: 158 28% 8%;
-    --foreground: 43 30% 90%;
+    --foreground: 148 18% 90%;
 
     --card: 156 24% 11%;
-    --card-foreground: 43 30% 90%;
+    --card-foreground: 148 18% 90%;
 
     --popover: 156 24% 11%;
-    --popover-foreground: 43 30% 90%;
+    --popover-foreground: 148 18% 90%;
 
     --primary: 146 42% 52%;
     --primary-foreground: 158 32% 9%;
 
     --secondary: 156 18% 18%;
-    --secondary-foreground: 43 25% 85%;
+    --secondary-foreground: 148 16% 85%;
 
     --muted: 156 18% 15%;
     --muted-foreground: 150 12% 66%;
@@ -93,11 +97,11 @@
     --chart-1: 146 42% 52%;
     --chart-2: 38 92% 52%;
     --chart-3: 16 55% 55%;
-    --chart-4: 42 30% 55%;
+    --chart-4: 148 20% 50%;
     --chart-5: 150 12% 66%;
 
     --sidebar-background: 156 24% 11%;
-    --sidebar-foreground: 43 30% 90%;
+    --sidebar-foreground: 148 18% 90%;
     --sidebar-primary: hsl(var(--primary));
     --sidebar-primary-foreground: hsl(var(--primary-foreground));
     --sidebar-accent: hsl(var(--primary) / 0.12);
@@ -115,6 +119,9 @@
     @apply bg-background text-foreground font-sans;
     font-feature-settings: "ss01", "cv11";
   }
+  p {
+    text-wrap: pretty;
+  }
   ::selection {
     background: hsl(var(--accent));
     color: hsl(var(--accent-foreground));
@@ -122,6 +129,15 @@
   :focus-visible {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
+  }
+  /* Form surfaces carry the palette too: pine caret, and placeholders at
+   * full-strength muted ink (≥ 4.5:1 on paper) — never a faded tint. */
+  input, textarea {
+    caret-color: hsl(var(--primary));
+  }
+  ::placeholder {
+    color: hsl(var(--muted-foreground));
+    opacity: 1;
   }
 }
 
@@ -143,13 +159,39 @@
 }
 
 @layer components {
+  /* The hero voice: Newsreader upright, tight, large. Italics never
+   * appear here — emphasis comes from size and weight. */
+  .display-hero {
+    @apply font-display font-semibold text-foreground;
+    font-size: clamp(2.6rem, 6vw, 4.6rem);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+
   /* Section headings: the serif carries them, no labels above, no rules. */
   .section-title {
-    @apply font-display text-3xl sm:text-4xl font-semibold tracking-tight text-foreground;
+    @apply font-display text-3xl sm:text-4xl font-semibold text-foreground;
+    letter-spacing: -0.02em;
     text-wrap: balance;
   }
   .section-lede {
-    @apply text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed;
+    @apply text-base sm:text-lg text-muted-foreground leading-relaxed;
+    max-width: 65ch;
+  }
+  /* Lede and supporting copy on pine bands. */
+  .lede-on-pine {
+    @apply leading-relaxed;
+    color: hsl(var(--primary-foreground) / 0.82);
+    max-width: 62ch;
+  }
+
+  /* Page head for Operate surfaces (dashboard, host, admin, chat):
+   * one upright display title, one lede, one dashed rule. */
+  .page-title {
+    @apply font-display text-3xl sm:text-4xl font-semibold text-foreground;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
   }
 
   /* Figures — prices, distances, scores — are data, so they are mono. */
@@ -157,9 +199,25 @@
     @apply font-mono tabular-nums tracking-tight;
   }
 
+  /* A paper sheet: hairline border + one soft offset shadow. The single
+   * depth treatment for cards across every surface. */
+  .sheet {
+    @apply bg-card border border-border rounded-lg;
+    box-shadow:
+      0 1px 2px hsl(var(--foreground) / 0.06),
+      0 12px 30px -16px hsl(var(--foreground) / 0.22);
+  }
+
   /* A small bordered tag, printed-notice style. */
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground;
+  }
+  /* The same tag on pine bands. */
+  .chip-on-pine {
+    @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium;
+    border-color: hsl(var(--primary-foreground) / 0.35);
+    color: hsl(var(--primary-foreground));
+    background: transparent;
   }
 
   /* The one authored motion moment: content rises gently into place on
