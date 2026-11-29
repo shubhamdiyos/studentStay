@@ -51,5 +51,38 @@ if (isFirebaseConfigured) {
   db = getFirestore(app);
 }
 
+/**
+ * Firebase App Check (reCAPTCHA v3) — docs/ARCHITECTURE_V2.md §6.2.
+ *
+ * Initialised only when the owner has registered the web app in the
+ * Firebase console and published the site key as
+ * NEXT_PUBLIC_RECAPTCHA_SITE_KEY (an owner step; the secret key never
+ * leaves the console). Without the env var this is a no-op and demo
+ * mode is untouched. App Check raises the cost of scripted abuse of
+ * Auth/Firestore before the budget layer is even reached; it is a
+ * speed bump for bots, not an authorisation boundary — rules are.
+ */
+if (isFirebaseConfigured && app && typeof window !== 'undefined') {
+  const recaptchaSiteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+  if (recaptchaSiteKey) {
+    // Lazy import: app-check is browser-only weight and must not enter
+    // the server bundle's critical path.
+    void import('firebase/app-check')
+      .then(({ initializeAppCheck, ReCaptchaV3Provider }) => {
+        try {
+          initializeAppCheck(app!, {
+            provider: new ReCaptchaV3Provider(recaptchaSiteKey),
+            isTokenAutoRefreshEnabled: true,
+          });
+        } catch {
+          /* already initialised (HMR / double-mount) — harmless */
+        }
+      })
+      .catch(() => {
+        /* App Check is best-effort; the app must run without it */
+      });
+  }
+}
+
 export { app, auth, db };
 export { firebaseConfig };
