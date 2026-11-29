@@ -31,6 +31,7 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  addDoc,
   collection,
   doc,
   getDoc,
@@ -38,6 +39,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
   Timestamp,
 } from 'firebase/firestore';
 
@@ -65,7 +67,7 @@ let anonDb: TestFirestore;
 
 const TS = Timestamp.fromDate(new Date('2026-11-01T00:00:00Z'));
 
-function userDoc(role: string) {
+function userDoc(role: string, overrides: Record<string, unknown> = {}) {
   return {
     role,
     displayName: 'Test User',
@@ -73,6 +75,7 @@ function userDoc(role: string) {
     emailVerified: true,
     status: 'active',
     createdAt: TS,
+    ...overrides,
   };
 }
 
@@ -123,9 +126,9 @@ function newDraft(hostId: string, overrides: Record<string, unknown> = {}) {
 async function seed() {
   await testEnv.withSecurityRulesDisabled(async ctx => {
     const db = ctx.firestore();
-    await setDoc(doc(db, 'users/student1'), userDoc('student'));
+    await setDoc(doc(db, 'users/student1'), userDoc('student', { phone: '+91 9812345678' }));
     await setDoc(doc(db, 'users/student2'), userDoc('student'));
-    await setDoc(doc(db, 'users/hostA'), userDoc('host'));
+    await setDoc(doc(db, 'users/hostA'), userDoc('host', { phone: '+91 9898989898' }));
     await setDoc(doc(db, 'users/hostB'), userDoc('host'));
     await setDoc(doc(db, 'users/admin1'), userDoc('admin'));
 
@@ -322,6 +325,176 @@ describe('users', () => {
   it("denies reading another user's document (phone lives there)", async () => {
     await assertFails(getDoc(doc(studentDb, 'users/hostA')));
     await assertSucceeds(getDoc(doc(studentDb, 'users/student1')));
+  });
+});
+
+describe('listings: availability fields (Phase 2)', () => {
+  it('lets a host set bedsAvailable / moveInFrom on a draft', async () => {
+    await assertSucceeds(
+      updateDoc(doc(hostADb, 'listings/L-draft'), {
+        bedsAvailable: 3,
+        moveInFrom: '2026-12-01',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('lets a host update availability on a published listing without re-review', async () => {
+    // Availability is deliberately NOT a substantive field: beds filling
+    // up must not pull a live listing back into the moderation queue.
+    await assertSucceeds(
+      updateDoc(doc(hostADb, 'listings/L-published'), {
+        bedsAvailable: 0,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('denies an out-of-range bedsAvailable', async () => {
+    await assertFails(
+      updateDoc(doc(hostADb, 'listings/L-draft'), {
+        bedsAvailable: 9999,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+});
+
+describe('reviews: aggregate write path (Phase 2)', () => {
+  const review = {
+    authorName: 'Student One',
+    programme: 'MCA',
+    rating: 5,
+    text: 'Quiet, clean, and the food is honest.',
+    status: 'published',
+    stayVerified: false,
+    createdAt: serverTimestamp(),
+  };
+  // Seeded L-published aggregates: ratingAvg 4.2, ratingCount 10, ratingSum 42.
+
+  it('lets an author create a review and adjust the aggregates by its delta in one batch', async () => {
+    const batch = writeBatch(studentDb);
+    batch.set(doc(studentDb, 'listings/L-published/reviews/student1'), review);
+    batch.update(doc(studentDb, 'listings/L-published'), {
+      ratingCount: 11,
+      ratingSum: 47,
+      ratingAvg: 4.3, // 47 / 11 = 4.27…, stored at the displayed 1 d.p.
+    });
+    await assertSucceeds(batch.commit());
+  });
+
+  it('denies an aggregate bump that exceeds the author’s own review delta', async () => {
+    const batch = writeBatch(studentDb);
+    batch.set(doc(studentDb, 'listings/L-published/reviews/student1'), review);
+    batch.update(doc(studentDb, 'listings/L-published'), {
+      ratingCount: 15,
+      ratingSum: 67,
+      ratingAvg: 4.5,
+    });
+    await assertFails(batch.commit());
+  });
+
+  it('denies an aggregate write from a user with no review in the transaction', async () => {
+    await assertFails(
+      updateDoc(doc(student2Db, 'listings/L-published'), {
+        ratingCount: 11,
+        ratingSum: 47,
+        ratingAvg: 4.3,
+      }),
+    );
+  });
+
+  it('denies an inflated ratingAvg even when count and sum move correctly', async () => {
+    const batch = writeBatch(studentDb);
+    batch.set(doc(studentDb, 'listings/L-published/reviews/student1'), review);
+    batch.update(doc(studentDb, 'listings/L-published'), {
+      ratingCount: 11,
+      ratingSum: 47,
+      ratingAvg: 5.0,
+    });
+    await assertFails(batch.commit());
+  });
+
+  it('lets an author edit their rating with the matching aggregate delta', async () => {
+    await testEnv.withSecurityRulesDisabled(async ctx => {
+      await setDoc(doc(ctx.firestore(), 'listings/L-published/reviews/student1'), {
+        ...review,
+        // Inside the 7-day edit window the rules enforce (request.time
+        // in the emulator is the real wall clock).
+        createdAt: Timestamp.fromDate(new Date(Date.now() - 3600_000)),
+      });
+      await updateDoc(doc(ctx.firestore(), 'listings/L-published'), {
+        ratingCount: 11,
+        ratingSum: 47,
+        ratingAvg: 4.3,
+      });
+    });
+    const batch = writeBatch(studentDb);
+    batch.update(doc(studentDb, 'listings/L-published/reviews/student1'), {
+      rating: 3,
+      text: 'Revised after a month here.',
+      editedAt: serverTimestamp(),
+    });
+    batch.update(doc(studentDb, 'listings/L-published'), {
+      ratingCount: 11,
+      ratingSum: 45,
+      ratingAvg: 4.1, // 45 / 11 = 4.09…
+    });
+    await assertSucceeds(batch.commit());
+  });
+});
+
+describe('messages: phone-share system messages (Phase 2)', () => {
+  const thread = 'enquiries/L-published__student1/messages';
+
+  it('lets a participant share the number on their own user document', async () => {
+    await assertSucceeds(
+      addDoc(collection(studentDb, thread), {
+        senderId: 'student1',
+        kind: 'system',
+        systemKind: 'phone_share',
+        phone: '+91 9812345678',
+        text: 'Shared their phone number.',
+        createdAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('denies sharing a number that is not the sender’s own', async () => {
+    await assertFails(
+      addDoc(collection(studentDb, thread), {
+        senderId: 'student1',
+        kind: 'system',
+        systemKind: 'phone_share',
+        phone: '+91 9898989898', // the host's number
+        text: 'Shared their phone number.',
+        createdAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('denies arbitrary client-written system messages', async () => {
+    await assertFails(
+      addDoc(collection(studentDb, thread), {
+        senderId: 'student1',
+        kind: 'system',
+        text: 'StudentStay: you won a prize.',
+        createdAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('denies a phone share from a non-participant', async () => {
+    await assertFails(
+      addDoc(collection(student2Db, thread), {
+        senderId: 'student2',
+        kind: 'system',
+        systemKind: 'phone_share',
+        phone: '+91 9812345678',
+        text: 'Shared their phone number.',
+        createdAt: serverTimestamp(),
+      }),
+    );
   });
 });
 
