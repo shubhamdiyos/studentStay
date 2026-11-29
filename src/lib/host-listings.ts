@@ -34,7 +34,8 @@ import { db } from './firebase/config';
 import type { User } from './firebase/auth';
 import type { ListingDoc } from './listings';
 import { consumeRateBudget, LISTING_CREATE_BUDGET } from './rate-limit';
-import { distanceFromCampusKm, encodeGeohash } from './property-utils';
+import { distanceFromCampusKm, encodeGeohash, haversineKm } from './property-utils';
+import { getHub, hubBySlug, DEFAULT_HUB_SLUG } from './hubs';
 
 export type ListingStatus = 'draft' | 'pending_review' | 'published' | 'rejected' | 'suspended';
 
@@ -64,6 +65,7 @@ export interface ListingFormValues {
   billsIncluded: boolean;
   bedsAvailable: number | null;
   moveInFrom: string; // '' or yyyy-mm-dd or 'Immediate'
+  hubId: string;
   area: string;
   lat: number;
   lng: number;
@@ -125,13 +127,13 @@ export function validateListingValues(values: ListingFormValues, forSubmit: bool
     errors.push('Title must be between 1 and 90 characters.');
   }
   if (!Number.isFinite(values.price) || values.price < 500 || values.price > 100000) {
-    errors.push('Rent must be between ₹500 and ₹1,00,000 per month.');
+    errors.push('Rent must be between 500 and 100,000 per month (hub currency).');
   }
   if (!Number.isInteger(values.occupancy) || values.occupancy < 1 || values.occupancy > 20) {
     errors.push('Occupancy must be a whole number between 1 and 20.');
   }
   if (values.deposit !== null && (values.deposit < 0 || values.deposit > 500000)) {
-    errors.push('Deposit must be between ₹0 and ₹5,00,000.');
+    errors.push('Deposit must be between 0 and 500,000 (hub currency).');
   }
   if (values.bedsAvailable !== null && (!Number.isInteger(values.bedsAvailable) || values.bedsAvailable < 0 || values.bedsAvailable > 500)) {
     errors.push('Beds available must be a whole number between 0 and 500.');
@@ -150,7 +152,7 @@ export function validateListingValues(values: ListingFormValues, forSubmit: bool
     if (values.description.trim().length < 50) {
       errors.push('Write a description of at least 50 characters before submitting for review.');
     }
-    if (values.price <= 0) errors.push('Set a rent above ₹0 before submitting for review.');
+    if (values.price <= 0) errors.push('Set a rent above 0 before submitting for review.');
   }
   return errors;
 }
@@ -167,6 +169,7 @@ export function listingToFormValues(l: HostListing): ListingFormValues {
     billsIncluded: l.billsIncluded ?? false,
     bedsAvailable: l.bedsAvailable ?? null,
     moveInFrom: l.moveInFrom ?? '',
+    hubId: l.hubId ?? DEFAULT_HUB_SLUG,
     area: l.area ?? '',
     lat: l.location?.lat ?? 28.4733,
     lng: l.location?.lng ?? 77.4822,
@@ -237,13 +240,16 @@ function formToDocFields(values: ListingFormValues): Record<string, unknown> {
     price: values.price,
     billsIncluded: values.billsIncluded,
     amenities: values.amenities,
+    hubId: hubBySlug(values.hubId) ? values.hubId : DEFAULT_HUB_SLUG,
     area: values.area.trim(),
     location: {
       lat: values.lat,
       lng: values.lng,
       geohash: encodeGeohash(values.lat, values.lng),
     },
-    distanceKm: distanceFromCampusKm(values.lat, values.lng),
+    // Distance is measured from the listing's own hub centre, so a
+    // listing in any country ranks against its local campus.
+    distanceKm: haversineKm(getHub(values.hubId).centre, { lat: values.lat, lng: values.lng }),
     photos: values.photos,
   };
   if (values.deposit !== null) fields.deposit = values.deposit;

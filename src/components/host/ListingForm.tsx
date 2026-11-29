@@ -35,7 +35,8 @@ import {
   type PrivateDetailsValues,
 } from '@/lib/host-listings';
 import { ALL_AMENITIES } from '@/lib/mock-data';
-import { distanceFromCampusKm } from '@/lib/property-utils';
+import { haversineKm } from '@/lib/property-utils';
+import { HUBS, getHub, hubRegionLabel } from '@/lib/hubs';
 
 interface ListingFormProps {
   listing?: HostListing | null;
@@ -66,11 +67,12 @@ export default function ListingForm({
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const hub = getHub(values.hubId);
   const distanceKm = useMemo(
     () => (Number.isFinite(values.lat) && Number.isFinite(values.lng)
-      ? distanceFromCampusKm(values.lat, values.lng)
+      ? haversineKm(hub.centre, { lat: values.lat, lng: values.lng })
       : null),
-    [values.lat, values.lng],
+    [values.lat, values.lng, hub],
   );
 
   const set = <K extends keyof ListingFormValues>(key: K, value: ListingFormValues[K]) =>
@@ -220,13 +222,13 @@ export default function ListingForm({
         <h2 className={headingClass}>Rent & availability</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <Label htmlFor="lf-price">Rent (₹ / month)</Label>
+            <Label htmlFor="lf-price">Rent (per month, {hub.currency})</Label>
             <Input id="lf-price" type="number" min={0} className="mt-1.5 bg-background"
               value={values.price || ''}
               onChange={e => set('price', Number(e.target.value))} />
           </div>
           <div>
-            <Label htmlFor="lf-deposit">Security deposit (₹, optional)</Label>
+            <Label htmlFor="lf-deposit">Security deposit (optional, {hub.currency})</Label>
             <Input id="lf-deposit" type="number" min={0} className="mt-1.5 bg-background"
               value={values.deposit ?? ''}
               onChange={e => set('deposit', numberOrNull(e.target.value))} />
@@ -256,6 +258,20 @@ export default function ListingForm({
         <h2 className={headingClass}>Location</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
+            <Label>Hub (campus / cluster)</Label>
+            <Select value={values.hubId} onValueChange={v => set('hubId', v)}>
+              <SelectTrigger className="mt-1.5 bg-background"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {HUBS.map(h => (
+                  <SelectItem key={h.slug} value={h.slug}>{h.name} — {hubRegionLabel(h)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Prices are shown in {hub.currency} for this hub. Areas near this hub: {hub.nearbyAreas.slice(0, 6).join(', ')}…
+            </p>
+          </div>
+          <div className="sm:col-span-2">
             <Label htmlFor="lf-area">Area / locality (public)</Label>
             <Input id="lf-area" value={values.area} maxLength={80} className="mt-1.5 bg-background"
               onChange={e => set('area', e.target.value)}
@@ -278,7 +294,7 @@ export default function ListingForm({
           </div>
           {distanceKm !== null && (
             <p className="text-sm text-muted-foreground sm:col-span-2">
-              Distance from the Sharda main gate: <span className="figure font-semibold text-foreground">{distanceKm.toFixed(2)} km</span> (computed automatically).
+              Distance from {hub.name}: <span className="figure font-semibold text-foreground">{distanceKm.toFixed(2)} km</span> (computed automatically).
             </p>
           )}
           <div className="sm:col-span-2">

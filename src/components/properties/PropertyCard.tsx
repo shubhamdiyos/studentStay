@@ -27,10 +27,13 @@ import {
   COMPARE_KEY,
   FAVORITES_KEY,
   MAX_COMPARE,
-  formatINR,
+  formatHubMoney,
   readIdList,
   writeIdList,
 } from '@/lib/property-utils';
+import { TrainFront } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { setAccountFavourite } from '@/lib/favourites';
 
 /** Turn the two strongest score factors into a plain-English reason, so a
  *  match score never appears without its justification. */
@@ -55,8 +58,9 @@ export default function PropertyCard(data: PropertyCardData) {
   const {
     id, title, description, amenities, price, locationText, imageUrl,
     imageHint = "property image", matchScore, type, gender, occupancy,
-    distanceKm, verified, rating, reviewsCount,
+    distanceKm, verified, rating, reviewsCount, hubId, nearestTransit,
   } = data;
+  const { user } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
   const [isEnquiryFormOpen, setIsEnquiryFormOpen] = useState(false);
@@ -80,9 +84,11 @@ export default function PropertyCard(data: PropertyCardData) {
     const ids = readIdList(FAVORITES_KEY);
     if (ids.includes(id)) {
       writeIdList(FAVORITES_KEY, ids.filter(f => f !== id));
+      if (user) void setAccountFavourite(user.uid, id, false);
       toast({ title: "Removed from favourites", description: `"${title}" removed.` });
     } else {
       writeIdList(FAVORITES_KEY, [...ids, id]);
+      if (user) void setAccountFavourite(user.uid, id, true);
       toast({ title: "Added to favourites", description: `"${title}" saved.` });
     }
   };
@@ -175,6 +181,12 @@ export default function PropertyCard(data: PropertyCardData) {
             <span className="truncate">{locationText}</span>
             <span className="figure text-xs ml-2 flex-shrink-0">{distanceKm.toFixed(1)} km</span>
           </div>
+          {nearestTransit && (
+            <p className="flex items-center gap-1.5 pt-1 text-xs text-muted-foreground">
+              <TrainFront className="h-3.5 w-3.5 text-primary" />
+              Nearest transit: {nearestTransit.name} · {nearestTransit.distanceKm.toFixed(1)} km
+            </p>
+          )}
 
           <p className="text-sm text-muted-foreground leading-relaxed line-clamp-2 mt-2.5">
             {description}
@@ -212,7 +224,7 @@ export default function PropertyCard(data: PropertyCardData) {
           <div className="flex items-end justify-between border-t border-dashed border-border pt-3.5 mt-4">
             <div>
               <div className="figure text-xl font-semibold text-foreground">
-                {formatINR(price)}
+                {formatHubMoney(price, hubId)}
                 <span className="text-xs font-normal text-muted-foreground ml-1">/ month</span>
               </div>
               <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
