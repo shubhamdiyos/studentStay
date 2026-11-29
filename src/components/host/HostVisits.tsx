@@ -27,13 +27,13 @@ export default function HostVisits() {
 
   useEffect(() => {
     if (!user) return;
-    return subscribeMyVisits(user.uid, all => setVisits(all.filter(v => v.hostId === user.uid)));
+    return subscribeMyVisits(user, all => setVisits(all.filter(v => v.hostId === user.uid)));
   }, [user]);
 
   if (!user || visits.length === 0) return null;
 
   const act = async (visit: Visit, status: 'confirmed' | 'declined' | 'rescheduled') => {
-    const extra = status === 'rescheduled' ? { windowLabel: reschedule[visit.id] || visit.windowLabel } : undefined;
+    const extra = status === 'rescheduled' ? `Proposed new time: ${reschedule[visit.id]}` : undefined;
     const { error } = await updateVisitStatus(visit, status, extra);
     if (error) {
       toast({ title: 'Change refused', description: error, variant: 'destructive' });

@@ -20,7 +20,7 @@ import { subscribeMyEnquiries, type Enquiry } from '@/lib/enquiries';
 import { subscribeMyVisits, updateVisitStatus, type Visit } from '@/lib/visits';
 import { fetchMyReviews, type FirestoreReview } from '@/lib/reviews';
 import { deleteSavedSearch, fetchSavedSearches, newSinceCount, saveSearch, type SavedSearch } from '@/lib/saved-searches';
-import { FAVORITES_KEY, RECENTLY_VIEWED_KEY, readIdList, toCardData } from '@/lib/property-utils';
+import { FAVORITES_KEY, readIdList, toCardData } from '@/lib/property-utils';
 import { formatHubMoney } from '@/lib/property-utils';
 import { getHub } from '@/lib/hubs';
 import {
@@ -39,7 +39,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!user) return;
     const un1 = isFirebaseConfigured ? subscribeMyEnquiries(user, setEnquiries) : () => undefined;
-    const un2 = subscribeMyVisits(user.uid, setVisits);
+    const un2 = subscribeMyVisits(user, setVisits);
     void fetchMyReviews(user.uid).then(setReviews);
     void fetchSavedSearches(user.uid).then(setSaved);
     return () => { un1(); un2(); };
@@ -50,7 +50,7 @@ export default function DashboardPage() {
     [properties],
   );
   const recent = useMemo(
-    () => readIdList(RECENTLY_VIEWED_KEY)
+    () => readIdList('recentlyViewed')
       .map(id => properties.find(p => p.id === id))
       .filter((p): p is NonNullable<typeof p> => Boolean(p)),
     [properties],

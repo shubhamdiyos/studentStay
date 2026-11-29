@@ -27,12 +27,13 @@ export async function fetchAccountFavourites(uid: string): Promise<string[]> {
 export async function syncFavouritesOnSignIn(uid: string): Promise<string[]> {
   const local = readIdList(FAVORITES_KEY);
   if (!isFirebaseConfigured || !db) return local;
+  const fdb = db;
   const remote = await fetchAccountFavourites(uid);
   const merged = [...new Set([...remote, ...local])];
   const missing = local.filter(id => !remote.includes(id));
   await Promise.all(
     missing.map(id =>
-      setDoc(doc(db, 'users', uid, 'favourites', id), { addedAt: serverTimestamp() }).catch(() => undefined),
+      setDoc(doc(fdb, 'users', uid, 'favourites', id), { addedAt: serverTimestamp() }).catch(() => undefined),
     ),
   );
   writeIdList(FAVORITES_KEY, merged);
@@ -41,11 +42,12 @@ export async function syncFavouritesOnSignIn(uid: string): Promise<string[]> {
 
 export async function setAccountFavourite(uid: string, listingId: string, saved: boolean): Promise<void> {
   if (!isFirebaseConfigured || !db) return;
+  const fdb = db;
   try {
     if (saved) {
-      await setDoc(doc(db, 'users', uid, 'favourites', listingId), { addedAt: serverTimestamp() });
+      await setDoc(doc(fdb, 'users', uid, 'favourites', listingId), { addedAt: serverTimestamp() });
     } else {
-      await deleteDoc(doc(db, 'users', uid, 'favourites', listingId));
+      await deleteDoc(doc(fdb, 'users', uid, 'favourites', listingId));
     }
   } catch { /* local list already updated; sync retries on next sign-in */ }
 }
