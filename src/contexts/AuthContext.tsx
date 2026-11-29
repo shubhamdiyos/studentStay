@@ -28,6 +28,18 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       setUser(currentUser);
       setLoading(false);
       setIsInitialized(true);
+      // Maintain the `ss-session` presence cookie that middleware uses
+      // as a UX gate for /host, /admin, /profile and /chat
+      // (src/middleware.ts). The cookie carries NO authority — it only
+      // tells the edge "someone is signed in here"; Firestore rules
+      // authorise every actual read and write.
+      try {
+        document.cookie = currentUser
+          ? 'ss-session=1; path=/; max-age=86400; samesite=lax'
+          : 'ss-session=; path=/; max-age=0; samesite=lax';
+      } catch {
+        /* non-browser context — the gate simply stays closed */
+      }
     });
 
     return () => unsubscribe();
