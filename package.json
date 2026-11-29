@@ -10,6 +10,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "test:ai": "vitest run tests/ai-limits.test.ts",
     "test:rules": "vitest run tests/rules.test.ts",
     "test:smoke": "vitest run tests/smoke.test.ts"
   },
