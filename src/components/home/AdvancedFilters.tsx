@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { BadgeCheck, RotateCcw } from 'lucide-react';
+import { BadgeCheck, RotateCcw, TrainFront } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ALL_AMENITIES } from '@/lib/mock-data';
 import { amenityIcons } from '@/components/properties/amenityIcons';
@@ -231,6 +231,16 @@ export default function AdvancedFilters({ filters, onChange, resultCount }: Adva
             />
             <span className="flex items-center gap-1.5 font-medium">
               <BadgeCheck className="h-4 w-4 text-primary" /> Verified listings only
+            </span>
+          </label>
+          <label className="mt-3 flex cursor-pointer items-center gap-2.5 text-sm">
+            <Switch
+              checked={filters.nearTransit ?? false}
+              onCheckedChange={v => set({ nearTransit: v })}
+              aria-label="Show stays near transit only"
+            />
+            <span className="flex items-center gap-1.5 font-medium">
+              <TrainFront className="h-4 w-4 text-primary" /> Near transit (≤ 1.5 km)
             </span>
           </label>
         </div>

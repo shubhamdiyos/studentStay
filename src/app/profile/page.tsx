@@ -13,7 +13,7 @@ import { becomeHost, updateUserProfile } from "@/lib/firebase/auth";
 import { COMPARE_KEY, FAVORITES_KEY, readIdList } from "@/lib/property-utils";
 import { useToast } from "@/hooks/use-toast";
 
-const ROLE_LABELS: Record<string, string> = { student: 'Student', host: 'Host', admin: 'Admin' };
+const ROLE_LABELS: Record<string, string> = { student: 'Student', host: 'Host', moderator: 'Moderator', admin: 'Admin' };
 
 export default function ProfilePage() {
   const { user } = useAuth();

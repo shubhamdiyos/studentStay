@@ -131,6 +131,7 @@ async function seed() {
     await setDoc(doc(db, 'users/hostA'), userDoc('host', { phone: '+91 9898989898' }));
     await setDoc(doc(db, 'users/hostB'), userDoc('host'));
     await setDoc(doc(db, 'users/admin1'), userDoc('admin'));
+    await setDoc(doc(db, 'users/mod1'), userDoc('moderator'));
 
     await setDoc(doc(db, 'listings/L-published'), listingDoc());
     await setDoc(doc(db, 'listings/L-pub2'), listingDoc({ title: 'Second published PG' }));
@@ -519,5 +520,197 @@ describe('enquiries', () => {
     await assertSucceeds(getDoc(doc(hostADb, 'enquiries/L-published__student1')));
     await assertFails(getDoc(doc(student2Db, 'enquiries/L-published__student1')));
     await assertFails(getDoc(doc(adminDb, 'enquiries/L-published__student1')));
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Phase 4: moderator tier, visits, host verification, blocks,        */
+/* saved searches, hub field.                                         */
+/* ------------------------------------------------------------------ */
+
+describe('phase 4: moderator tier', () => {
+  const modDb = () => testEnv.authenticatedContext('mod1', { email: 'mod@test.local', email_verified: true }).firestore();
+
+  it('lets a moderator approve a pending listing', async () => {
+    await assertSucceeds(
+      updateDoc(doc(modDb(), 'listings/L-pending'), {
+        status: 'published',
+        publishedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('denies a moderator changing the verified flag', async () => {
+    await assertFails(
+      updateDoc(doc(modDb(), 'listings/L-published'), {
+        verified: true,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('denies a moderator editing listing content', async () => {
+    await assertFails(
+      updateDoc(doc(modDb(), 'listings/L-pending'), {
+        title: 'Moderator rewrite',
+        status: 'published',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('denies a moderator suspending a user; an admin can', async () => {
+    await assertFails(updateDoc(doc(modDb(), 'users/student1'), { status: 'suspended' }));
+    await assertSucceeds(updateDoc(doc(adminDb, 'users/student1'), { status: 'suspended' }));
+  });
+
+  it('lets staff read the reports queue but not students', async () => {
+    await testEnv.withSecurityRulesDisabled(async ctx => {
+      await setDoc(doc(ctx.firestore(), 'reports/R1'), {
+        reporterId: 'student2', targetType: 'user', targetId: 'hostA', reason: 'Other',
+        status: 'open', createdAt: TS,
+      });
+    });
+    await assertSucceeds(getDocs(collection(modDb(), 'reports')));
+    await assertFails(getDocs(collection(studentDb, 'reports')));
+  });
+});
+
+describe('phase 4: visits', () => {
+  const visit = {
+    listingId: 'L-published',
+    listingTitle: 'Test PG near Gate 1',
+    studentId: 'student1',
+    hostId: 'hostA',
+    status: 'requested',
+    date: '2026-12-05',
+    windowLabel: 'Sat 11am-1pm',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  it('lets a student request a visit on a published listing', async () => {
+    await assertSucceeds(setDoc(doc(studentDb, 'visits/V1'), visit));
+  });
+
+  it('denies a visit naming the wrong host', async () => {
+    await assertFails(setDoc(doc(studentDb, 'visits/V2'), { ...visit, hostId: 'hostB' }));
+  });
+
+  it('denies a visit on a non-published listing', async () => {
+    await assertFails(setDoc(doc(studentDb, 'visits/V3'), { ...visit, listingId: 'L-draft' }));
+  });
+
+  it('lets the host confirm; the student cannot confirm', async () => {
+    await setDoc(doc(studentDb, 'visits/V4'), visit);
+    await assertFails(updateDoc(doc(studentDb, 'visits/V4'), { status: 'confirmed', updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(hostADb, 'visits/V4'), { status: 'confirmed', updatedAt: serverTimestamp() }));
+  });
+
+  it('lets the student cancel before confirmation, not after', async () => {
+    await setDoc(doc(studentDb, 'visits/V5'), visit);
+    await assertSucceeds(updateDoc(doc(studentDb, 'visits/V5'), { status: 'cancelled', updatedAt: serverTimestamp() }));
+    await setDoc(doc(studentDb, 'visits/V6'), visit);
+    await updateDoc(doc(hostADb, 'visits/V6'), { status: 'confirmed', updatedAt: serverTimestamp() });
+    await assertFails(updateDoc(doc(studentDb, 'visits/V6'), { status: 'cancelled', updatedAt: serverTimestamp() }));
+  });
+
+  it('keeps visits participant-only', async () => {
+    await setDoc(doc(studentDb, 'visits/V7'), visit);
+    await assertSucceeds(getDoc(doc(hostADb, 'visits/V7')));
+    await assertFails(getDoc(doc(hostBDb, 'visits/V7')));
+    await assertFails(getDoc(doc(student2Db, 'visits/V7')));
+  });
+});
+
+describe('phase 4: host verification privacy', () => {
+  it('keeps the private verification subdoc self + admin only', async () => {
+    await assertSucceeds(
+      setDoc(doc(hostADb, 'users/hostA/private/verification'), {
+        idType: 'Aadhaar', idLast4: '4321', declaration: true, submittedAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(getDoc(doc(hostADb, 'users/hostA/private/verification')));
+    await assertSucceeds(getDoc(doc(adminDb, 'users/hostA/private/verification')));
+    await assertFails(getDoc(doc(hostBDb, 'users/hostA/private/verification')));
+    await assertFails(getDoc(doc(studentDb, 'users/hostA/private/verification')));
+  });
+
+  it('rejects a full-length ID number in the private subdoc', async () => {
+    await assertFails(
+      setDoc(doc(hostADb, 'users/hostA/private/verification'), {
+        idType: 'Aadhaar', idLast4: '123456789012', declaration: true, submittedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('lets staff reject a verification but only admins approve', async () => {
+    const modDb = testEnv.authenticatedContext('mod1', { email: 'mod@test.local', email_verified: true }).firestore();
+    await assertSucceeds(
+      setDoc(doc(hostADb, 'hostVerifications/hostA'), {
+        hostId: 'hostA', hostName: 'Host A', idType: 'Aadhaar', status: 'pending',
+        createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(modDb, 'hostVerifications/hostA'), {
+        status: 'approved', decidedBy: 'mod1', decidedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(adminDb, 'hostVerifications/hostA'), {
+        status: 'approved', decidedBy: 'admin1', decidedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+      }),
+    );
+    // Admin approval path also badges the user document.
+    await assertSucceeds(
+      updateDoc(doc(adminDb, 'users/hostA'), { verifiedHost: true, verifiedHostAt: serverTimestamp() }),
+    );
+    await assertFails(
+      updateDoc(doc(modDb, 'users/hostA'), { verifiedHost: true }),
+    );
+  });
+});
+
+describe('phase 4: blocks stop messages', () => {
+  const thread = 'enquiries/L-published__student1/messages';
+  const textMsg = (db: TestFirestore, senderId: string) =>
+    addDoc(collection(db, thread), {
+      senderId, kind: 'text', text: 'Hello, is this available?', createdAt: serverTimestamp(),
+    });
+
+  it('denies a sender the other participant has blocked', async () => {
+    await assertSucceeds(textMsg(studentDb, 'student1'));
+    await assertSucceeds(
+      setDoc(doc(hostADb, 'users/hostA/blocks/student1'), { createdAt: serverTimestamp() }),
+    );
+    await assertFails(textMsg(studentDb, 'student1'));
+    // The blocker can still write.
+    await assertSucceeds(textMsg(hostADb, 'hostA'));
+  });
+
+  it('keeps block lists owner-only', async () => {
+    await assertFails(getDoc(doc(studentDb, 'users/hostA/blocks/student1')));
+    await assertFails(
+      setDoc(doc(studentDb, 'users/hostA/blocks/hostB'), { createdAt: serverTimestamp() }),
+    );
+  });
+});
+
+describe('phase 4: saved searches + hub field', () => {
+  it('keeps saved searches owner-only', async () => {
+    await assertSucceeds(
+      addDoc(collection(studentDb, 'users/student1/savedSearches'), {
+        query: 'girls pg with food', baselineIds: ['L-published'], createdAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(getDocs(collection(student2Db, 'users/student1/savedSearches')));
+  });
+
+  it('accepts hubId on a host draft', async () => {
+    await assertSucceeds(
+      setDoc(doc(hostADb, 'listings/L-hub'), newDraft('hostA', { hubId: 'amity-noida' })),
+    );
   });
 });

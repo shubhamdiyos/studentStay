@@ -202,13 +202,16 @@ export default function Navbar() {
                     <UserCircle className="mr-2 h-4 w-4" />
                     <span>Profile</span>
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push('/dashboard')}>
+                    Dashboard
+                  </DropdownMenuItem>
                   {(user.role === 'host' || user.role === 'admin') && (
                     <DropdownMenuItem onClick={() => router.push('/host')}>
                       <LayoutDashboard className="mr-2 h-4 w-4" />
                       <span>Host dashboard</span>
                     </DropdownMenuItem>
                   )}
-                  {user.role === 'admin' && (
+                  {(user.role === 'admin' || user.role === 'moderator') && (
                     <DropdownMenuItem onClick={() => router.push('/admin')}>
                       <ShieldCheck className="mr-2 h-4 w-4" />
                       <span>Admin console</span>
@@ -276,7 +279,7 @@ export default function Navbar() {
                       </Link>
                    </SheetClose>
                  )}
-                 {user && user.role === 'admin' && (
+                 {user && (user.role === 'admin' || user.role === 'moderator') && (
                    <SheetClose asChild>
                       <Link
                         href="/admin"

@@ -34,6 +34,17 @@ service cloud.firestore {
       return userDocExists() && myRole() == 'admin';
     }
 
+    // Phase 4 moderator tier: works the moderation + reports queues
+    // and approves/rejects listings, but may NOT suspend users,
+    // verify hosts, or read the audit log.
+    function isModerator() {
+      return userDocExists() && myRole() == 'moderator';
+    }
+
+    function isStaff() {
+      return isAdmin() || isModerator();
+    }
+
     // Hosts and admins may own listings (admins keep all host capabilities,
     // per the permission matrix in ARCHITECTURE_V2 §3).
     function isHostRole() {
@@ -105,6 +116,45 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if signedIn() && userId == uid();
       }
+
+      /* Phase 4: blocks — owner-only; the messages rule consults the
+       * recipient's block list to deny a blocked sender. */
+      match /blocks/{otherUid} {
+        allow get, list: if signedIn() && userId == uid();
+        allow create: if signedIn() && userId == uid()
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if signedIn() && userId == uid();
+      }
+
+      /* Phase 4: saved searches — owner-only. */
+      match /savedSearches/{searchId} {
+        allow get, list: if signedIn() && userId == uid();
+        allow create: if signedIn() && userId == uid()
+          && request.resource.data.query is string
+          && request.resource.data.query.size() <= 200
+          && request.resource.data.baselineIds is list
+          && request.resource.data.baselineIds.size() <= 500
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if signedIn() && userId == uid();
+      }
+
+      /* Phase 4: private subdocs (host verification PII: ID last-4,
+       * declaration, optional document URL). Self + admin only —
+       * moderators work the verification queue without PII access.
+       * Full ID numbers are never stored anywhere by design. */
+      match /private/{docId} {
+        allow get: if (signedIn() && userId == uid()) || isAdmin();
+        allow list: if false;
+        allow create, update: if signedIn() && userId == uid()
+          && (!('idLast4' in request.resource.data)
+            || (request.resource.data.idLast4 is string && request.resource.data.idLast4.size() == 4))
+          && (!('docUrl' in request.resource.data)
+            || (request.resource.data.docUrl is string && request.resource.data.docUrl.size() <= 1000));
+        allow delete: if signedIn() && userId == uid();
+      }
     }
 
     /* ------------------------------------------------------------ */
@@ -130,6 +180,7 @@ service cloud.firestore {
         && (!('billsIncluded' in d) || d.billsIncluded is bool)
         && (!('bedsAvailable' in d) || (d.bedsAvailable is int && d.bedsAvailable >= 0 && d.bedsAvailable <= 500))
         && (!('moveInFrom' in d) || (d.moveInFrom is string && d.moveInFrom.size() <= 40))
+        && (!('hubId' in d) || (d.hubId is string && d.hubId.size() >= 1 && d.hubId.size() <= 80))
         && d.hostDisplayName is string && d.hostDisplayName.size() <= 80;
     }
 
@@ -145,7 +196,7 @@ service cloud.firestore {
     function hostEditableKeys() {
       return ['title', 'description', 'type', 'gender', 'furnishing', 'occupancy',
         'price', 'deposit', 'billsIncluded', 'bedsAvailable', 'moveInFrom',
-        'amenities', 'area', 'location',
+        'amenities', 'area', 'hubId', 'location',
         'distanceKm', 'photos', 'hostDisplayName', 'hostAvatarUrl', 'hostRole',
         'hostSince', 'status', 'updatedAt'];
     }
@@ -238,7 +289,7 @@ service cloud.firestore {
       // where('status','==','published') or where('hostId','==',uid)).
       allow get, list: if resource.data.status == 'published'
         || (signedIn() && resource.data.hostId == uid())
-        || isAdmin();
+        || isStaff();
 
       allow create: if isHostRole()
         && request.resource.data.hostId == uid()
@@ -257,6 +308,23 @@ service cloud.firestore {
         || (isAdmin()
           && request.resource.data.hostId == resource.data.hostId
           && request.resource.data.updatedAt == request.time
+          && validListingShape(request.resource.data))
+        // Phase 4 moderators: approve / reject / suspend / release
+        // ONLY. They cannot touch verified, ratings, report counts or
+        // any content field — the diff mask pins them to the
+        // moderation fields, and verified must be unchanged.
+        || (isModerator()
+          && request.resource.data.hostId == resource.data.hostId
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.verified == resource.data.verified
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'publishedAt', 'rejectionReason', 'updatedAt'])
+          && ((resource.data.status == 'pending_review'
+              && request.resource.data.status in ['published', 'rejected'])
+            || (resource.data.status == 'published'
+              && request.resource.data.status == 'suspended')
+            || (resource.data.status == 'suspended'
+              && request.resource.data.status == 'draft'))
           && validListingShape(request.resource.data))
         // A review author adjusting the aggregates by exactly their own
         // review's delta, in the same transaction as the review write.
@@ -401,6 +469,15 @@ service cloud.firestore {
             && (parentEnquiry().studentId == uid() || parentEnquiry().hostId == uid());
         }
 
+        // Phase 4 blocking: a sender the OTHER participant has blocked
+        // cannot write into the thread at all (the block lives at
+        // users/{recipient}/blocks/{sender}).
+        function blockedByOther() {
+          let e = parentEnquiry();
+          let other = e.studentId == uid() ? e.hostId : e.studentId;
+          return exists(/databases/$(database)/documents/users/$(other)/blocks/$(uid()));
+        }
+
         function validTextMessage(d) {
           return d.kind == 'text'
             && d.text is string
@@ -432,6 +509,7 @@ service cloud.firestore {
         // the phone-share system message above. All other 'system'
         // messages are written by server actions.
         allow create: if isThreadParticipant()
+          && !blockedByOther()
           && request.resource.data.senderId == uid()
           && (validTextMessage(request.resource.data)
             || validPhoneShare(request.resource.data));
@@ -486,7 +564,7 @@ service cloud.firestore {
     /* ------------------------------------------------------------ */
 
     match /reports/{reportId} {
-      allow get, list: if isAdmin();
+      allow get, list: if isStaff();
 
       allow create: if signedIn()
         && request.resource.data.reporterId == uid()
@@ -502,7 +580,7 @@ service cloud.firestore {
           || (request.resource.data.snapshot is map && request.resource.data.snapshot.size() <= 20))
         && request.resource.data.createdAt == request.time;
 
-      allow update: if isAdmin()
+      allow update: if isStaff()
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['status', 'handledBy', 'handledAt'])
         && request.resource.data.status in ['open', 'actioned', 'dismissed'];
@@ -557,8 +635,10 @@ service cloud.firestore {
     /* ------------------------------------------------------------ */
 
     match /auditLog/{logId} {
+      // Reads stay admin-only; staff (moderators) may append their own
+      // entries — that is the whole of their auditLog access (Phase 4).
       allow get, list: if isAdmin();
-      allow create: if isAdmin()
+      allow create: if isStaff()
         && request.resource.data.actorId == uid()
         && request.resource.data.action is string
         && request.resource.data.action.size() >= 1 && request.resource.data.action.size() <= 80
@@ -576,9 +656,103 @@ service cloud.firestore {
     /* ------------------------------------------------------------ */
 
     match /meta/{docId} {
-      allow get: if isAdmin();
+      allow get: if isStaff();
       allow list: if false;
-      allow create, update: if isAdmin();
+      allow create, update: if isStaff();
+      allow delete: if false;
+    }
+
+    /* ------------------------------------------------------------ */
+    /* visits/{id} — Phase 4 visit scheduling. Participants + admin  */
+    /* read. The student creates and may cancel before confirmation; */
+    /* only the host confirms / declines / reschedules.              */
+    /* ------------------------------------------------------------ */
+
+    match /visits/{visitId} {
+      function isVisitParticipant() {
+        return signedIn()
+          && (resource.data.studentId == uid() || resource.data.hostId == uid());
+      }
+      function validVisitShape(d) {
+        return d.listingId is string && d.listingId.size() <= 128
+          && d.listingTitle is string && d.listingTitle.size() <= 90
+          && d.date is string && d.date.size() <= 20
+          && d.windowLabel is string && d.windowLabel.size() >= 1 && d.windowLabel.size() <= 80
+          && (!('note' in d) || (d.note is string && d.note.size() <= 500))
+          && (!('hostNote' in d) || (d.hostNote is string && d.hostNote.size() <= 500));
+      }
+
+      allow get: if isVisitParticipant() || isAdmin();
+      allow list: if signedIn()
+        && (resource.data.studentId == uid() || resource.data.hostId == uid());
+
+      allow create: if emailVerified()
+        && request.resource.data.studentId == uid()
+        && request.resource.data.status == 'requested'
+        && get(/databases/$(database)/documents/listings/$(request.resource.data.listingId)).data.status == 'published'
+        && get(/databases/$(database)/documents/listings/$(request.resource.data.listingId)).data.hostId == request.resource.data.hostId
+        && validVisitShape(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      // Host side: requested → confirmed / declined / rescheduled.
+      // Student side: requested|rescheduled → cancelled, and a
+      // rescheduled visit may be accepted back to confirmed by the
+      // student (they are agreeing to the host's new time).
+      allow update: if (signedIn() && resource.data.hostId == uid()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'hostNote', 'date', 'windowLabel', 'updatedAt'])
+          && resource.data.status in ['requested', 'rescheduled']
+          && request.resource.data.status in ['confirmed', 'declined', 'rescheduled']
+          && request.resource.data.studentId == resource.data.studentId
+          && request.resource.data.hostId == resource.data.hostId
+          && request.resource.data.listingId == resource.data.listingId
+          && validVisitShape(request.resource.data)
+          && request.resource.data.updatedAt == request.time)
+        || (signedIn() && resource.data.studentId == uid()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'updatedAt'])
+          && ((resource.data.status in ['requested', 'rescheduled']
+              && request.resource.data.status == 'cancelled')
+            || (resource.data.status == 'rescheduled'
+              && request.resource.data.status == 'confirmed'))
+          && request.resource.data.updatedAt == request.time)
+        || (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'updatedAt']));
+
+      allow delete: if false;
+    }
+
+    /* ------------------------------------------------------------ */
+    /* hostVerifications/{uid} — Phase 4 verification queue. Holds   */
+    /* NO number: ID type + status only. The last-4 lives in         */
+    /* users/{uid}/private/verification (self + admin). Approval     */
+    /* (status → approved) is admin-only because it badges the host. */
+    /* ------------------------------------------------------------ */
+
+    match /hostVerifications/{hostUid} {
+      allow get: if (signedIn() && hostUid == uid()) || isStaff();
+      allow list: if isStaff();
+
+      allow create, update: if signedIn() && hostUid == uid()
+        && isHostRole()
+        && request.resource.data.hostId == uid()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.idType is string
+        && request.resource.data.idType.size() <= 40
+        && (!('hostName' in request.resource.data)
+          || (request.resource.data.hostName is string && request.resource.data.hostName.size() <= 80));
+
+      allow update: if (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'decidedBy', 'decidedAt', 'rejectReason', 'updatedAt'])
+          && request.resource.data.status in ['approved', 'rejected'])
+        || (isModerator()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'decidedBy', 'decidedAt', 'rejectReason', 'updatedAt'])
+          && request.resource.data.status == 'rejected');
+
       allow delete: if false;
     }
 

@@ -21,6 +21,7 @@ const BLANK: ListingFormValues = {
   bedsAvailable: null,
   moveInFrom: '',
   area: '',
+  hubId: 'sharda-greater-noida',
   lat: 28.4733,
   lng: 77.4822,
   description: '',

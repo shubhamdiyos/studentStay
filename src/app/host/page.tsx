@@ -23,6 +23,8 @@ import {
   type ListingStatus,
 } from '@/lib/host-listings';
 import { formatINR } from '@/lib/property-utils';
+import HostVisits from '@/components/host/HostVisits';
+import HostVerification from '@/components/host/HostVerification';
 import { Building2, Loader2, Pencil, Plus, Send, Trash2, Undo2, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -278,6 +280,9 @@ export default function HostDashboardPage() {
           </ul>
         )}
       </div>
+
+      <HostVisits />
+      <HostVerification />
     </div>
   );
 }

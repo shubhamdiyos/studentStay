@@ -23,9 +23,12 @@ import {
   fetchStats,
   handleReport,
   moderateListing,
+  setUserStatusByUid,
   type PlatformStats,
   type Report,
 } from '@/lib/admin';
+import { canModerate } from '@/lib/firebase/auth';
+import { decideVerification, fetchVerificationQueue, type VerificationRequest } from '@/lib/verification';
 import type { HostListing } from '@/lib/host-listings';
 import { formatINR } from '@/lib/property-utils';
 import {
@@ -51,23 +54,28 @@ export default function AdminPage() {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState<Record<string, string>>({});
   const [rejectOpen, setRejectOpen] = useState<string | null>(null);
+  const [verifications, setVerifications] = useState<VerificationRequest[]>([]);
+  const [verifyRejectReason, setVerifyRejectReason] = useState<Record<string, string>>({});
+  const [uidAction, setUidAction] = useState('');
 
   const refresh = useCallback(async () => {
-    if (!user || user.role !== 'admin' || !isFirebaseConfigured) return;
+    if (!user || !canModerate(user.role) || !isFirebaseConfigured) return;
     setFetching(true);
     try {
-      const [s, q, p, su, r] = await Promise.all([
+      const [s, q, p, su, r, v] = await Promise.all([
         fetchStats(),
         fetchModerationQueue(),
         fetchListingsByStatus('published'),
         fetchListingsByStatus('suspended'),
         fetchOpenReports(),
+        fetchVerificationQueue(),
       ]);
       setStats(s);
       setQueue(q);
       setPublished(p);
       setSuspended(su);
       setReports(r);
+      setVerifications(v);
     } finally {
       setFetching(false);
     }
@@ -85,14 +93,15 @@ export default function AdminPage() {
     );
   }
 
-  if (!user || user.role !== 'admin') {
+  if (!user || !canModerate(user.role)) {
     return (
       <div className="container mx-auto max-w-xl px-4 py-16 text-center">
         <ShieldAlert className="mx-auto h-10 w-10 text-primary/50" />
-        <h1 className="section-title mt-4">Admins only</h1>
+        <h1 className="section-title mt-4">Staff only</h1>
         <p className="section-lede mt-3">
-          The moderation console is restricted to StudentStay admin accounts. There is no
-          in-app path to admin — it is granted directly in the database, by design.
+          The moderation console is restricted to StudentStay staff accounts (admins and
+          moderators). There is no in-app path to staff — it is granted directly in the
+          database, by design.
         </p>
         <Button asChild className="mt-6">
           <Link href="/">Back to the board</Link>
@@ -134,6 +143,27 @@ export default function AdminPage() {
       toast({ title: 'Report handled', description: `Marked ${outcome}${suspend ? ' and the listing is suspended' : ''}.` });
       void refresh();
     }
+  };
+
+  const actVerify = async (req: VerificationRequest, decision: 'approved' | 'rejected') => {
+    const { error } = await decideVerification(user, req, decision, verifyRejectReason[req.uid]);
+    if (error) {
+      toast({ title: 'Decision refused', description: error, variant: 'destructive' });
+    } else {
+      toast({ title: decision === 'approved' ? 'Host verified' : 'Verification rejected', description: req.hostName });
+      void refresh();
+    }
+  };
+
+  const actSuspendUser = async (uid: string, report?: Report) => {
+    const { error } = await setUserStatusByUid(user, uid, 'suspended');
+    if (error) {
+      toast({ title: 'Suspend refused', description: error, variant: 'destructive' });
+      return;
+    }
+    toast({ title: 'User suspended', description: `UID ${uid} — recorded in the audit log.` });
+    if (report) void actReport(report, 'actioned', false);
+    void refresh();
   };
 
   const statItems: Array<{ label: string; value: number | undefined }> = [
@@ -238,12 +268,14 @@ export default function AdminPage() {
                   </Button>
                   {!listing.verified ? (
                     <Button size="sm" variant="ghost" disabled={busyKey !== null}
-                      onClick={() => void actListing(listing, 'verify')}>
+                      onClick={() => void actListing(listing, 'verify')}
+                      style={{ display: user.role === 'admin' ? undefined : 'none' }}>
                       <BadgeCheck className="mr-1.5 h-4 w-4" /> Mark verified
                     </Button>
                   ) : (
                     <Button size="sm" variant="ghost" disabled={busyKey !== null}
-                      onClick={() => void actListing(listing, 'unverify')}>
+                      onClick={() => void actListing(listing, 'unverify')}
+                      style={{ display: user.role === 'admin' ? undefined : 'none' }}>
                       Remove verified
                     </Button>
                   )}
@@ -285,12 +317,14 @@ export default function AdminPage() {
               </Button>
               {!listing.verified ? (
                 <Button size="sm" variant="ghost" disabled={busyKey !== null}
-                  onClick={() => void actListing(listing, 'verify')}>
+                  onClick={() => void actListing(listing, 'verify')}
+                  style={{ display: user.role === 'admin' ? undefined : 'none' }}>
                   <BadgeCheck className="mr-1.5 h-4 w-4" /> Mark verified
                 </Button>
               ) : (
                 <Button size="sm" variant="ghost" disabled={busyKey !== null}
-                  onClick={() => void actListing(listing, 'unverify')}>
+                  onClick={() => void actListing(listing, 'unverify')}
+                  style={{ display: user.role === 'admin' ? undefined : 'none' }}>
                   Remove verified
                 </Button>
               )}
@@ -356,6 +390,12 @@ export default function AdminPage() {
                       <Ban className="mr-1.5 h-4 w-4" /> Suspend listing & close
                     </Button>
                   )}
+                  {report.targetType === 'user' && user.role === 'admin' && (
+                    <Button size="sm" variant="destructive" disabled={busyKey !== null}
+                      onClick={() => void actSuspendUser(report.targetId, report)}>
+                      <Ban className="mr-1.5 h-4 w-4" /> Suspend user & close
+                    </Button>
+                  )}
                   <Button size="sm" disabled={busyKey !== null}
                     onClick={() => void actReport(report, 'actioned', false)}>
                     <Check className="mr-1.5 h-4 w-4" /> Mark actioned
@@ -370,6 +410,80 @@ export default function AdminPage() {
           ))}
         </ul>
       </section>
+
+      {/* Host verification queue (Phase 4). Approving badges the host —
+          admin-only; moderators may reject with a reason. The queue
+          record carries the ID type only; the last-4 stays in the
+          host's private subdoc, readable by admins from the database. */}
+      <section className="mt-10">
+        <h2 className="font-display text-2xl font-semibold">
+          Host verification <span className="figure text-muted-foreground">({verifications.length})</span>
+        </h2>
+        {verifications.length === 0 && !fetching && (
+          <p className="mt-3 text-muted-foreground">No verification requests waiting.</p>
+        )}
+        <ul className="mt-4 space-y-4">
+          {verifications.map(req => (
+            <li key={req.uid} className="rounded-lg border border-border bg-card p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="font-medium">{req.hostName}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    ID type: {req.idType} · UID <span className="figure">{req.uid}</span>
+                    {req.createdAt && ` · filed ${req.createdAt.toLocaleDateString('en-IN')}`}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    value={verifyRejectReason[req.uid] ?? ''}
+                    onChange={e => setVerifyRejectReason(prev => ({ ...prev, [req.uid]: e.target.value }))}
+                    placeholder="Rejection reason (required to reject)"
+                    className="w-64 bg-background"
+                  />
+                  <Button size="sm" variant="outline" disabled={busyKey !== null || !(verifyRejectReason[req.uid] ?? '').trim()}
+                    onClick={() => void actVerify(req, 'rejected')}>
+                    Reject
+                  </Button>
+                  {user.role === 'admin' && (
+                    <Button size="sm" disabled={busyKey !== null} onClick={() => void actVerify(req, 'approved')}>
+                      <BadgeCheck className="mr-1.5 h-4 w-4" /> Approve & badge host
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* User actions by UID (admin only). There is no user list by
+          design — the UID comes from a report or thread snapshot. */}
+      {user.role === 'admin' && (
+        <section className="mt-10">
+          <h2 className="font-display text-2xl font-semibold">User actions by UID</h2>
+          <p className="section-lede mt-2">
+            Suspend or reactivate one account by its UID, taken from a report above. Users are
+            never listed or browsed here — phone numbers live on those documents.
+          </p>
+          <div className="mt-4 flex max-w-xl flex-wrap gap-2">
+            <Input value={uidAction} onChange={e => setUidAction(e.target.value)}
+              placeholder="User UID" className="flex-1 bg-background" />
+            <Button variant="destructive" disabled={!uidAction.trim()}
+              onClick={() => void actSuspendUser(uidAction)}>
+              Suspend
+            </Button>
+            <Button variant="outline" disabled={!uidAction.trim()}
+              onClick={async () => {
+                const { error } = await setUserStatusByUid(user, uidAction, 'active');
+                toast(error
+                  ? { title: 'Reactivate refused', description: error, variant: 'destructive' }
+                  : { title: 'User reactivated', description: `UID ${uidAction}` });
+              }}>
+              Reactivate
+            </Button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

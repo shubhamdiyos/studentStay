@@ -3,6 +3,8 @@
 import type { User } from '@/lib/firebase/auth';
 import { createContext, useEffect, useState, type ReactNode } from 'react';
 import { onAuthChanged } from '@/lib/firebase/auth';
+import { isFirebaseConfigured } from '@/lib/firebase/config';
+import { syncFavouritesOnSignIn } from '@/lib/favourites';
 
 interface AuthContextType {
   user: User | null;
@@ -25,6 +27,11 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     // The listener yields the merged profile (auth user + Firestore role
     // document) in live mode, or the local demo session in demo mode.
     const unsubscribe = onAuthChanged((currentUser: User | null) => {
+      // Phase 4: favourites live on the account in live mode — merge
+      // the device list up on sign-in (localStorage stays the cache).
+      if (currentUser && isFirebaseConfigured && !currentUser.isDemo) {
+        void syncFavouritesOnSignIn(currentUser.uid);
+      }
       setUser(currentUser);
       setLoading(false);
       setIsInitialized(true);

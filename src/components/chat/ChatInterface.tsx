@@ -29,11 +29,15 @@ import {
   type Enquiry,
 } from '@/lib/enquiries';
 import { formatINR } from '@/lib/property-utils';
+import { isBlockedByMe, setBlock, whatsAppLink } from '@/lib/blocks';
+import { submitReport } from '@/lib/reports';
 import { cn } from '@/lib/utils';
 import {
+  Ban,
   Flag,
   Lock,
   MapPin,
+  MessageCircle,
   MessageSquare,
   Phone,
   Send,
@@ -161,6 +165,47 @@ function LiveChatInterface() {
     }
   };
 
+  const counterpartyUid = active ? (isStudentSide ? active.hostId : active.studentId) : '';
+  const [iBlockedThem, setIBlockedThem] = useState(false);
+  useEffect(() => {
+    if (!counterpartyUid) { setIBlockedThem(false); return; }
+    void isBlockedByMe(user.uid, counterpartyUid).then(setIBlockedThem);
+  }, [user.uid, counterpartyUid]);
+
+  const handleBlockToggle = async () => {
+    if (!active) return;
+    const { error } = await setBlock(user.uid, counterpartyUid, !iBlockedThem);
+    if (error) {
+      toast({ title: 'Block not updated', description: error, variant: 'destructive' });
+    } else {
+      setIBlockedThem(!iBlockedThem);
+      toast({
+        title: iBlockedThem ? 'Unblocked' : 'Blocked',
+        description: iBlockedThem
+          ? 'They can message in this thread again.'
+          : 'Their messages in this thread are now refused by the platform rules.',
+      });
+    }
+  };
+
+  const handleReportUser = async () => {
+    if (!active) return;
+    const { error } = await submitReport(user, {
+      targetType: 'user',
+      targetId: counterpartyUid,
+      reason: 'Other',
+      details: 'Reported from the chat thread by the other participant.',
+      snapshot: {
+        title: `${counterpartyName} (${isStudentSide ? 'host' : 'student'})`,
+        listingTitle: active.listingSnapshot.title,
+        threadId: active.id,
+      },
+    });
+    toast(error
+      ? { title: 'Report not sent', description: error, variant: 'destructive' }
+      : { title: 'Report sent', description: 'Our team will review this user. Blocking also stops their messages immediately.' });
+  };
+
   const handleStatus = async (status: 'closed' | 'open' | 'spam') => {
     if (!active) return;
     const { error } = await setEnquiryStatus(active, status);
@@ -244,6 +289,21 @@ function LiveChatInterface() {
                       <Phone className="mr-1.5 h-4 w-4" /> Share my number
                     </Button>
                   )}
+                  {theirShare?.phone && (
+                    <Button size="sm" variant="outline" asChild>
+                      <a href={whatsAppLink(theirShare.phone, active.listingSnapshot.title)} target="_blank" rel="noopener noreferrer">
+                        <MessageCircle className="mr-1.5 h-4 w-4" /> Continue on WhatsApp
+                      </a>
+                    </Button>
+                  )}
+                  <Button size="sm" variant="ghost" className="text-muted-foreground hover:text-destructive"
+                    onClick={() => void handleBlockToggle()}>
+                    <Ban className="mr-1.5 h-4 w-4" /> {iBlockedThem ? 'Unblock' : 'Block'}
+                  </Button>
+                  <Button size="sm" variant="ghost" className="text-muted-foreground hover:text-destructive"
+                    onClick={() => void handleReportUser()}>
+                    <Flag className="mr-1.5 h-4 w-4" /> Report user
+                  </Button>
                   {active.status !== 'spam' && active.status !== 'closed' && (
                     <Button size="sm" variant="ghost" onClick={() => void handleStatus('closed')}>
                       Close thread

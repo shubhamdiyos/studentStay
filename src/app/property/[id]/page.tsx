@@ -4,6 +4,7 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { useCatalogue } from '@/hooks/useCatalogue';
+import { useAuth } from '@/hooks/useAuth';
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,8 @@ import Link from 'next/link';
 import EnquiryForm from '@/components/enquiry/EnquiryForm';
 import PropertyList from '@/components/properties/PropertyList';
 import ReportListingButton from '@/components/properties/ReportListingButton';
+import VisitRequest from '@/components/properties/VisitRequest';
+import { setAccountFavourite } from '@/lib/favourites';
 import ReviewSection from '@/components/properties/ReviewSection';
 import { amenityIcons } from '@/components/properties/amenityIcons';
 import { rankProperties, scoreProperty } from '@/lib/ranking';
@@ -49,6 +52,7 @@ const BREAKDOWN_LABELS: Array<{ key: 'budgetFit' | 'distance' | 'amenityOverlap'
 ];
 
 export default function PropertyDetailPage() {
+  const { user } = useAuth();
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
@@ -115,6 +119,7 @@ export default function PropertyDetailPage() {
 
   const toggleFavorite = () => {
     const ids = readIdList(FAVORITES_KEY);
+    const saved = !ids.includes(property.id);
     if (ids.includes(property.id)) {
       writeIdList(FAVORITES_KEY, ids.filter(i => i !== property.id));
       setIsFavorite(false);
@@ -123,6 +128,8 @@ export default function PropertyDetailPage() {
       setIsFavorite(true);
       toast({ title: 'Added to favourites', description: `"${property.title}" saved.` });
     }
+    // Phase 4: mirror to the account favourites subcollection.
+    if (user) void setAccountFavourite(user.uid, property.id, saved);
   };
 
   const toggleCompare = () => {
@@ -148,6 +155,12 @@ export default function PropertyDetailPage() {
       ? [{ label: 'Bills', value: property.billsIncluded ? 'Included in rent' : 'Charged separately' }]
       : []),
     { label: 'From campus', value: `${property.distanceToCampusKm.toFixed(2)} km` },
+    ...(property.nearestTransit
+      ? [{
+          label: `Nearest ${property.nearestTransit.mode}`,
+          value: `${property.nearestTransit.name} · ${property.nearestTransit.distanceKm.toFixed(1)} km`,
+        }]
+      : []),
     { label: 'Rating', value: `${property.rating.toFixed(1)} · ${property.reviewsCount} reviews` },
     { label: 'Sharing', value: property.occupancy === 1 ? 'Single' : `${property.occupancy} students` },
     ...(property.bedsAvailable !== undefined
@@ -329,6 +342,7 @@ export default function PropertyDetailPage() {
               <Button size="lg" onClick={() => setIsEnquiryFormOpen(true)}>
                 <MessageSquare className="mr-2 h-5 w-5" /> Send enquiry
               </Button>
+              <VisitRequest propertyId={property.id} propertyTitle={property.title} />
               <div className="flex gap-2">
                 <Button variant="outline" className="flex-1" onClick={toggleFavorite}>
                   <Heart className={cn('mr-2 h-4 w-4', isFavorite && 'fill-destructive stroke-destructive')} />

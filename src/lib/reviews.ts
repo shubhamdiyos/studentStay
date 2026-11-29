@@ -19,8 +19,10 @@
 
 import {
   collection,
+  collectionGroup,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   query,
   runTransaction,
@@ -89,6 +91,26 @@ export function subscribeListingReviews(
     },
     () => onChange([]),
   );
+}
+
+/** All reviews authored by a user, across listings (dashboard).
+ *  Review doc ids ARE author uids, so a collection-group scan
+ *  filtered by doc id finds exactly the caller's reviews; the rules
+ *  allow the scan because published reviews are publicly readable. */
+export async function fetchMyReviews(uid: string): Promise<Array<FirestoreReview & { listingId: string }>> {
+  if (!db) return [];
+  try {
+    const snap = await getDocs(query(collectionGroup(db, 'reviews')));
+    return snap.docs
+      .filter(d => d.id === uid)
+      .map(d => ({
+        ...docToReview(d.id, d.data()),
+        listingId: d.ref.parent.parent?.id ?? '',
+      }))
+      .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
+  } catch {
+    return [];
+  }
 }
 
 export async function getMyReview(listingId: string, uid: string): Promise<FirestoreReview | null> {

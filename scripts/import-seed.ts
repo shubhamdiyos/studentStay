@@ -109,6 +109,9 @@ function buildDocs(now: Date): DocMap {
       occupancy: p.occupancy,
       price: p.price,
       amenities: p.amenities,
+      // Phase 4 geography: every seed listing belongs to the Sharda
+      // hub (country IN / INR / en-IN come from the hub registry).
+      hubId: 'sharda-greater-noida',
       area,
       location: {
         lat: p.location.lat,

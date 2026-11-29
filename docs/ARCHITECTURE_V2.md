@@ -507,3 +507,47 @@ multi-university support (the data model carries `university` on users and
 a campus reference point in configuration, so a second campus is a data
 task, not a redesign — but the UI stays Sharda-only); host payout tooling;
 any scraping or import of competitor listings.
+
+---
+
+## Phase 4 addendum — global model, India launch market (2026-11-29)
+
+Phase 4 generalises the platform's geography from a single-campus
+product to a **global hierarchy: country → city → hub**, with India
+as the launch market. The model lives in `src/lib/hubs.ts`: each hub
+carries slug, name, city, country, countryCode, ISO currency, locale,
+centre coordinates and timezone. Seven India hubs are seeded
+(Sharda / Greater Noida, Amity Noida, DU North Campus, Galgotias,
+Bennett, JNU / South Delhi, Gurugram sectors); **adding a hub in
+another country is a data-only change** — hub pages (`/hubs/[slug]`),
+the home hub switcher and catalogue scoping all read the registry
+generically, and region labels come from the data, never hardcoded
+strings.
+
+Consequences of the model:
+
+- **Currency**: prices stay numeric on documents; display goes
+  through `src/lib/currency.ts` (`Intl.NumberFormat` with the hub's
+  locale + currency). Listings inherit currency from their hub; the
+  seed catalogue is INR. Components must not hardcode currency
+  symbols.
+- **Transit**: the metro model is generalised to per-hub transit
+  stations (`src/lib/transit.ts`: name, mode metro/rail/brt, line,
+  coordinates). Nearest station + distance are computed at read time
+  in the data layer; UI copy uses the generic word or the hub's own
+  transit label, and the search filter is "Near transit ≤ 1.5 km".
+- **Distances** stay in kilometres (stored + computed). A miles
+  display toggle is a documented future item for imperial markets —
+  deliberately not built in this phase.
+
+Phase 4 also adds: the student dashboard (`/dashboard`), visit
+scheduling (`visits`, participant-only, host-confirms state machine,
+5/day student budget), host verification (ID type + last-4 only;
+PII in `users/{uid}/private/verification`, self + admin; approval is
+admin-only and badges `verifiedHost` on the user doc), the
+**moderator** staff tier (queues + listing moderation; cannot
+suspend users, verify hosts or read the audit log), admin user
+suspend/reactivate by UID (no user listing exists, by design),
+account-synced favourites, saved searches with baseline-based "new
+since" counts, chat blocking (rules deny a blocked sender's
+messages) and the WhatsApp hand-off after an in-thread phone share.

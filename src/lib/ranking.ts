@@ -185,6 +185,9 @@ export interface ListingFilters {
   amenities: string[]; // required amenities
   maxDistanceKm: number | null;
   verifiedOnly: boolean;
+  /** Near transit: nearest station within 1.5 km (Phase 4, generic
+   *  across modes — metro / rail / brt). */
+  nearTransit?: boolean;
   sort: SortKey;
 }
 
@@ -208,6 +211,7 @@ export function filterListings(properties: Property[], f: ListingFilters): Prope
     if (f.gender && f.gender !== 'Co-ed' && p.gender !== f.gender && p.gender !== 'Co-ed') return false;
     if (f.furnishing.length > 0 && !f.furnishing.includes(p.furnishing)) return false;
     if (f.maxDistanceKm !== null && p.distanceToCampusKm > f.maxDistanceKm) return false;
+    if (f.nearTransit && !(p.nearestTransit && p.nearestTransit.distanceKm <= 1.5)) return false;
     if (f.verifiedOnly && !p.verified) return false;
     if (f.amenities.length > 0) {
       const offered = new Set(p.amenities);
