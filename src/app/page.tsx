@@ -38,7 +38,8 @@ import {
 } from '@/lib/ranking';
 import { performAiSearch } from '@/app/actions';
 import { auth } from '@/lib/firebase/config';
-import { formatINR, toCardData } from '@/lib/property-utils';
+import { formatHubMoney, formatINR, toCardData } from '@/lib/property-utils';
+import { HUBS, getHub, hubRegionLabel, DEFAULT_HUB_SLUG } from '@/lib/hubs';
 
 /** The default student profile behind "Recommended for you": a mid-range
  *  budget and the amenities students ask for most. Same engine, same
@@ -48,8 +49,7 @@ const DEFAULT_PROFILE = {
   preferredAmenities: ['wifi', 'food', 'study desk', 'power backup'],
 };
 
-const PRESETS: Array<{ label: string; query: string }> = [
-  { label: 'Under ₹8,000', query: 'stays under 8000' },
+const PRESET_QUERIES: Array<{ label: string; query: string }> = [
   { label: 'Near campus', query: 'rooms near campus' },
   { label: 'Girls PG with food', query: 'girls pg with food' },
   { label: 'AC rooms', query: 'rooms with ac' },
@@ -72,6 +72,12 @@ interface SearchState {
 }
 
 export default function HomePage() {
+  const [hubSlug, setHubSlug] = useState<string>(DEFAULT_HUB_SLUG);
+  const hub = getHub(hubSlug);
+  const PRESETS: Array<{ label: string; query: string }> = [
+    { label: `Under ${formatHubMoney(8000, hubSlug)}`, query: 'stays under 8000' },
+    ...PRESET_QUERIES,
+  ];
   const [filters, setFilters] = useState<ListingFilters>(DEFAULT_FILTERS);
   const [areaFilter, setAreaFilter] = useState<string | null>(null);
   const [search, setSearch] = useState<SearchState | null>(null);
@@ -82,7 +88,19 @@ export default function HomePage() {
   /* The catalogue: the seed dataset in demo mode, the published
    * Firestore listings (via the cached /api/catalogue payload) when a
    * Firebase project is configured. Ranking is the same engine either way. */
-  const { properties, loading } = useCatalogue();
+  const { properties: allProperties, loading } = useCatalogue();
+  const properties = useMemo(
+    () => allProperties.filter(p => (p.hubId ?? DEFAULT_HUB_SLUG) === hubSlug),
+    [allProperties, hubSlug],
+  );
+  const hubCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of allProperties) {
+      const s = p.hubId ?? DEFAULT_HUB_SLUG;
+      counts.set(s, (counts.get(s) ?? 0) + 1);
+    }
+    return counts;
+  }, [allProperties]);
 
   /* Recommendations are computed locally with the ranking engine: instant,
    * deterministic, and identical to what the server action returns. */
@@ -184,10 +202,10 @@ export default function HomePage() {
       {/* ---------------------------------------------------------- Hero */}
       <header className="mx-auto max-w-3xl pb-4 pt-14 text-center md:pt-20">
         <h1 className="rise font-display text-[2.6rem] font-semibold leading-[1.08] tracking-tight text-foreground sm:text-6xl">
-          Find a room near Sharda that <em className="italic">feels like yours</em>.
+          Find a room near {hub.name} that <em className="italic">feels like yours</em>.
         </h1>
         <p className="rise rise-1 mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-          Every PG, hostel, room and flat around Greater Noida, ranked by a
+          Every PG, hostel, room and flat around {hub.city}, ranked by a
           scoring engine whose weights are published on this page — not a
           black box, and never a random number.
         </p>
@@ -203,6 +221,32 @@ export default function HomePage() {
           )}
         </div>
       </header>
+
+      {/* ------------------------------------------------- Hub switcher */}
+      <div className="rise rise-2 mx-auto mb-2 max-w-3xl">
+        <div className="flex flex-wrap items-center justify-center gap-2" role="tablist" aria-label="Choose your campus hub">
+          {HUBS.map(h => (
+            <button
+              key={h.slug}
+              type="button"
+              role="tab"
+              aria-selected={hubSlug === h.slug}
+              onClick={() => { setHubSlug(h.slug); setSearch(null); setAreaFilter(null); }}
+              className={hubSlug === h.slug
+                ? 'chip border-primary bg-primary text-primary-foreground'
+                : 'chip transition-colors hover:border-primary hover:text-primary'}
+            >
+              {h.name} · {hubCounts.get(h.slug) ?? 0}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-center text-xs text-muted-foreground">
+          {hubRegionLabel(hub)} · prices in {hub.currency} ·{' '}
+          <Link href={`/hubs/${hub.slug}`} className="font-medium text-primary hover:underline">
+            Open the {hub.name} hub page
+          </Link>
+        </p>
+      </div>
 
       {/* -------------------------------------------------------- Search */}
       <div className="rise rise-3 mx-auto mb-6 max-w-3xl">

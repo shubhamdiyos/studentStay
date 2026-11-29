@@ -16,7 +16,7 @@ import { NextResponse, type NextRequest } from 'next/server';
  * cookie gains an attacker nothing but a rendered page shell — the
  * data behind it still refuses them. Do not add authority here.
  */
-const PROTECTED_PREFIXES = ['/host', '/admin', '/profile', '/chat'];
+const PROTECTED_PREFIXES = ['/host', '/admin', '/profile', '/chat', '/dashboard'];
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -34,5 +34,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/host/:path*', '/admin/:path*', '/profile/:path*', '/chat/:path*'],
+  matcher: ['/host/:path*', '/admin/:path*', '/profile/:path*', '/chat/:path*', '/dashboard/:path*'],
 };
