@@ -48,7 +48,7 @@ export default function FavoritesPage() {
 
   return (
     <div className="container mx-auto px-4 py-10 md:py-14">
-      <h1 className="section-title">Your favourite stays</h1>
+      <h1 className="page-title">Your favourite stays</h1>
       <p className="section-lede mt-2">
         Saved on this device. Add stays to the compare tray from any card
         when you are ready to decide.

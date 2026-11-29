@@ -106,7 +106,7 @@ export default function LoginForm() {
 
 
   return (
-    <Card className="w-full bg-card border border-border shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_16px_36px_-16px_hsl(var(--foreground)/0.28)]">
+    <Card className="sheet w-full">
       <CardHeader className="text-center pt-8 pb-4">
         <div className="inline-flex mx-auto mb-4 p-3 bg-primary rounded-lg">
             <Building2 className="h-8 w-8 text-primary-foreground" />

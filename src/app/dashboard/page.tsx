@@ -62,7 +62,7 @@ export default function DashboardPage() {
     return (
       <div className="container mx-auto max-w-xl px-4 py-16 text-center">
         <LayoutDashboard className="mx-auto h-10 w-10 text-primary/50" />
-        <h1 className="section-title mt-4">Your dashboard</h1>
+        <h1 className="page-title mt-4">Your dashboard</h1>
         <p className="section-lede mt-2">Sign in to see your enquiries, visits, saved stays and searches in one place.</p>
         <Button asChild className="mt-6"><Link href="/login">Sign in</Link></Button>
       </div>
@@ -80,7 +80,7 @@ export default function DashboardPage() {
 
   return (
     <div className="container mx-auto px-4 py-10">
-      <h1 className="section-title">Welcome back, {user.displayName?.split(' ')[0] ?? 'there'}</h1>
+      <h1 className="page-title">Welcome back, {user.displayName?.split(' ')[0] ?? 'there'}</h1>
       <p className="section-lede mt-2">
         Your enquiries, visits, saved stays and searches — in one place.
         {!isFirebaseConfigured && ' Demo mode: lists are stored on this device.'}
@@ -95,7 +95,7 @@ export default function DashboardPage() {
           <div className="mt-4 space-y-3">
             {enquiries.length === 0 && <p className="text-sm text-muted-foreground">No enquiries yet. Send one from any listing page.</p>}
             {enquiries.map(e => (
-              <Link key={e.id} href="/chat" className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3 transition-colors hover:border-primary">
+              <Link key={e.id} href="/chat" className="flex items-center justify-between sheet px-4 py-3 transition-colors hover:border-primary">
                 <span>
                   <span className="font-medium">{e.listingSnapshot.title}</span>
                   <span className="block text-xs text-muted-foreground">
@@ -116,7 +116,7 @@ export default function DashboardPage() {
           <div className="mt-4 space-y-3">
             {myVisits.length === 0 && <p className="text-sm text-muted-foreground">No visits scheduled. Use “Schedule a visit” on a listing page.</p>}
             {myVisits.map(v => (
-              <div key={v.id} className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3">
+              <div key={v.id} className="flex items-center justify-between sheet px-4 py-3">
                 <span>
                   <span className="font-medium">{v.listingTitle}</span>
                   <span className="block text-xs text-muted-foreground">{v.date} · {v.windowLabel}{v.hostNote ? ` · Host: ${v.hostNote}` : ''}</span>
@@ -169,7 +169,7 @@ export default function DashboardPage() {
           <div className="mt-4 space-y-3">
             {reviews.length === 0 && <p className="text-sm text-muted-foreground">No reviews yet. Reviews appear here once you have written one on a listing page.</p>}
             {reviews.map(r => (
-              <div key={r.listingId} className="rounded-lg border border-border bg-card px-4 py-3">
+              <div key={r.listingId} className="sheet px-4 py-3">
                 <p className="font-medium">Your review · {r.rating}/5</p>
                 <p className="mt-1 text-sm text-muted-foreground">{r.text}</p>
                 <Link href={`/property/${r.listingId}`} className="mt-1 inline-block text-xs font-medium text-primary hover:underline">View listing</Link>
@@ -197,7 +197,7 @@ export default function DashboardPage() {
             {saved.map(s => {
               const fresh = newSinceCount(s, properties);
               return (
-                <div key={s.id} className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3">
+                <div key={s.id} className="flex items-center justify-between sheet px-4 py-3">
                   <span>
                     <span className="font-medium">“{s.query}”</span>
                     <span className="block text-xs text-muted-foreground">

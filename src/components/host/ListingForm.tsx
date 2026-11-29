@@ -143,7 +143,7 @@ export default function ListingForm({
     }
   };
 
-  const sectionClass = 'rounded-lg border border-border bg-card p-5 md:p-6';
+  const sectionClass = 'sheet p-5 md:p-6';
   const headingClass = 'font-display text-xl font-semibold';
 
   return (

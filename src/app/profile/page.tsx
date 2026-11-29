@@ -94,7 +94,7 @@ export default function ProfilePage() {
 
   return (
     <div className="container mx-auto px-4 py-10 md:py-14">
-      <h1 className="section-title">Your profile</h1>
+      <h1 className="page-title">Your profile</h1>
       <p className="section-lede mt-2">
         Who you are on StudentStay, and what you have been looking at.
       </p>

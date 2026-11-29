@@ -95,7 +95,7 @@ export default function RoommatesPage() {
 
   return (
     <div className="container mx-auto px-4 py-10 md:py-14">
-      <h1 className="section-title">Find a roommate you can actually live with</h1>
+      <h1 className="page-title">Find a roommate you can actually live with</h1>
       <p className="section-lede mt-2">
         Six questions, one honest score. Every match shows its working —
         budget, sleep, food, study habits, cleanliness and guests — so an 87
@@ -103,7 +103,7 @@ export default function RoommatesPage() {
       </p>
 
       {/* The quiz */}
-      <section aria-label="Your preferences" className="mt-9 rounded-lg border border-border bg-card p-5 sm:p-7">
+      <section aria-label="Your preferences" className="mt-9 sheet p-5 sm:p-7">
         <div className="grid gap-x-10 gap-y-6 md:grid-cols-2">
           <div>
             <div className="flex items-baseline justify-between">
@@ -170,7 +170,7 @@ export default function RoommatesPage() {
         </h2>
         <div className="mt-6 grid gap-5 lg:grid-cols-2">
           {results.map(({ profile, score, factors }) => (
-            <article key={profile.id} className="flex flex-col rounded-lg border border-border bg-card p-5 shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_10px_28px_-14px_hsl(var(--foreground)/0.2)] sm:p-6">
+            <article key={profile.id} className="flex flex-col sheet p-5 sm:p-6">
               <div className="flex items-start gap-4">
                 <Avatar className="h-16 w-16 border border-border">
                   <AvatarImage src={profile.avatarUrl} alt={profile.name} />

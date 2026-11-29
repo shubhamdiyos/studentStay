@@ -130,7 +130,7 @@ function CompareInner() {
 
   return (
     <div className="container mx-auto px-4 py-10 md:py-14">
-      <h1 className="section-title">Compare stays, side by side</h1>
+      <h1 className="page-title">Compare stays, side by side</h1>
       <p className="section-lede mt-2">
         The same facts the cards show, lined up so the differences do the
         talking. Best value in each row is marked.
@@ -149,7 +149,7 @@ function CompareInner() {
           </Button>
         </div>
       ) : (
-        <div className="mt-9 overflow-x-auto rounded-lg border border-border bg-card">
+        <div className="mt-9 overflow-x-auto sheet">
           <table className="w-full min-w-[640px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-border">

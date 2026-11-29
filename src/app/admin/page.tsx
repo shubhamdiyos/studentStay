@@ -97,7 +97,7 @@ export default function AdminPage() {
     return (
       <div className="container mx-auto max-w-xl px-4 py-16 text-center">
         <ShieldAlert className="mx-auto h-10 w-10 text-primary/50" />
-        <h1 className="section-title mt-4">Staff only</h1>
+        <h1 className="page-title mt-4">Staff only</h1>
         <p className="section-lede mt-3">
           The moderation console is restricted to StudentStay staff accounts (admins and
           moderators). There is no in-app path to staff — it is granted directly in the
@@ -177,7 +177,7 @@ export default function AdminPage() {
   ];
 
   const listingRow = (listing: HostListing, actions: React.ReactNode) => (
-    <li key={listing.id} className="rounded-lg border border-border bg-card p-5">
+    <li key={listing.id} className="sheet p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -208,7 +208,7 @@ export default function AdminPage() {
 
   return (
     <div className="container mx-auto px-4 py-10 md:py-14">
-      <h1 className="section-title">Admin console</h1>
+      <h1 className="page-title">Admin console</h1>
       <p className="section-lede mt-2">
         Nothing goes public without a person approving it. Every action here is written to
         the audit log under your name.
@@ -361,7 +361,7 @@ export default function AdminPage() {
         )}
         <ul className="mt-4 space-y-4">
           {reports.map(report => (
-            <li key={report.id} className="rounded-lg border border-border bg-card p-5">
+            <li key={report.id} className="sheet p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 font-medium">
@@ -424,7 +424,7 @@ export default function AdminPage() {
         )}
         <ul className="mt-4 space-y-4">
           {verifications.map(req => (
-            <li key={req.uid} className="rounded-lg border border-border bg-card p-5">
+            <li key={req.uid} className="sheet p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-medium">{req.hostName}</p>
