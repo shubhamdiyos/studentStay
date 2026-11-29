@@ -68,7 +68,7 @@ export default function HostVisits() {
       </h2>
       <div className="mt-4 space-y-3">
         {visits.map(v => (
-          <div key={v.id} className="rounded-lg border border-border bg-card px-4 py-3">
+          <div key={v.id} className="sheet px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span>
                 <span className="font-medium">{v.listingTitle}</span>

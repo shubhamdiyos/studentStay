@@ -55,7 +55,7 @@ export default function HostVerification() {
   };
 
   return (
-    <section className="mt-12 rounded-lg border border-border bg-card p-5">
+    <section className="mt-12 sheet p-5">
       <h2 className="flex items-center gap-2 font-display text-2xl font-semibold">
         <ShieldCheck className="h-5 w-5 text-primary" /> Get verified as a host
       </h2>

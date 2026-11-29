@@ -4,7 +4,6 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -14,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { BadgeCheck, RotateCcw, TrainFront } from 'lucide-react';
+import { BadgeCheck, RotateCcw, TrainFront, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ALL_AMENITIES } from '@/lib/mock-data';
 import { amenityIcons } from '@/components/properties/amenityIcons';
@@ -26,10 +25,28 @@ import {
 import type { FurnishingStatus, GenderPolicy, PropertyType } from '@/lib/types';
 import { formatINR } from '@/lib/property-utils';
 
+/** Facet counts computed by the caller against the unfiltered base set
+ *  (the catalogue in scope), so every chip can say how much it would
+ *  keep — the pattern Booking and Airbnb both use. */
+export interface FacetCounts {
+  types: Partial<Record<PropertyType, number>>;
+  genders: Partial<Record<GenderPolicy, number>>;
+  furnishing: Partial<Record<FurnishingStatus, number>>;
+  amenities: Record<string, number>;
+  verified: number;
+  nearTransit: number;
+}
+
 interface AdvancedFiltersProps {
   filters: ListingFilters;
   onChange: (filters: ListingFilters) => void;
   resultCount: number;
+  counts?: FacetCounts;
+  /** Prices of the base set, for the budget histogram. */
+  prices?: number[];
+  /** 'panel' = the original card (default); 'rail' = a single-column
+   *  sticky rail for the browse split layout. */
+  layout?: 'panel' | 'rail';
 }
 
 const PROPERTY_TYPES: PropertyType[] = ['PG', 'Hostel', 'Apartment', 'Room', 'House'];
@@ -70,15 +87,64 @@ function Chip({
   );
 }
 
+function Count({ n }: { n?: number }) {
+  if (n === undefined) return null;
+  return <span className="figure ml-1 opacity-70">{n}</span>;
+}
+
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <h4 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+    <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
       {children}
-    </h4>
+    </h3>
   );
 }
 
-export default function AdvancedFilters({ filters, onChange, resultCount }: AdvancedFiltersProps) {
+/** A 12-bucket price histogram over the base set; buckets inside the
+ *  selected budget range are pine, the rest are hairline grey. */
+function PriceHistogram({ prices, range }: { prices: number[]; range: [number, number] }) {
+  const buckets = React.useMemo(() => {
+    const min = 3000;
+    const max = 30000;
+    const n = 12;
+    const width = (max - min) / n;
+    const counts = new Array(n).fill(0);
+    for (const p of prices) {
+      const i = Math.min(n - 1, Math.max(0, Math.floor((p - min) / width)));
+      counts[i] += 1;
+    }
+    return counts.map((count, i) => ({
+      count,
+      from: min + i * width,
+      to: min + (i + 1) * width,
+    }));
+  }, [prices]);
+  const peak = Math.max(1, ...buckets.map(b => b.count));
+  return (
+    <div className="mt-3 flex h-10 items-end gap-[3px]" aria-hidden="true">
+      {buckets.map((b, i) => (
+        <div
+          key={i}
+          className={cn(
+            'flex-1 rounded-t-sm',
+            b.to > range[0] && b.from < range[1] ? 'bg-primary' : 'bg-border',
+          )}
+          style={{ height: `${Math.max(8, (b.count / peak) * 100)}%` }}
+          title={`${b.count} stays between ${formatINR(b.from)} and ${formatINR(b.to)}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+export default function AdvancedFilters({
+  filters,
+  onChange,
+  resultCount,
+  counts,
+  prices,
+  layout = 'panel',
+}: AdvancedFiltersProps) {
   const set = (patch: Partial<ListingFilters>) => onChange({ ...filters, ...patch });
 
   const toggleInList = <T,>(list: T[], item: T): T[] =>
@@ -87,9 +153,54 @@ export default function AdvancedFilters({ filters, onChange, resultCount }: Adva
   const isDefault = JSON.stringify({ ...filters, sort: 'recommended' }) ===
     JSON.stringify({ ...DEFAULT_FILTERS, sort: 'recommended' });
 
+  /* Active-filter summary: every engaged filter as a removable chip. */
+  const active: Array<{ label: string; clear: () => void }> = [
+    ...filters.types.map(t => ({
+      label: t,
+      clear: () => set({ types: filters.types.filter(x => x !== t) }),
+    })),
+    ...(filters.gender
+      ? [{ label: `For: ${filters.gender}`, clear: () => set({ gender: null }) }]
+      : []),
+    ...(filters.occupancy !== null
+      ? [{
+          label: OCCUPANCY_OPTIONS.find(o => o.value === filters.occupancy)?.label ?? '',
+          clear: () => set({ occupancy: null }),
+        }]
+      : []),
+    ...filters.furnishing.map(f => ({
+      label: f,
+      clear: () => set({ furnishing: filters.furnishing.filter(x => x !== f) }),
+    })),
+    ...filters.amenities.map(a => ({
+      label: a,
+      clear: () => set({ amenities: filters.amenities.filter(x => x !== a) }),
+    })),
+    ...(filters.verifiedOnly
+      ? [{ label: 'Verified only', clear: () => set({ verifiedOnly: false }) }]
+      : []),
+    ...(filters.nearTransit
+      ? [{ label: 'Near transit', clear: () => set({ nearTransit: false }) }]
+      : []),
+    ...(filters.maxDistanceKm !== null
+      ? [{
+          label: `Within ${filters.maxDistanceKm.toFixed(1)} km`,
+          clear: () => set({ maxDistanceKm: null }),
+        }]
+      : []),
+    ...(filters.budget[0] !== DEFAULT_FILTERS.budget[0] || filters.budget[1] !== DEFAULT_FILTERS.budget[1]
+      ? [{
+          label: `${formatINR(filters.budget[0])} – ${formatINR(filters.budget[1])}`,
+          clear: () => set({ budget: DEFAULT_FILTERS.budget }),
+        }]
+      : []),
+  ];
+
+  const rail = layout === 'rail';
+
   return (
-    <div className="rounded-lg border border-border bg-card p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className={cn(!rail && 'sheet p-5 sm:p-6')}>
+      <div className={cn('flex flex-wrap items-center justify-between gap-3', rail && 'flex-col items-stretch')}>
         <p className="text-sm text-muted-foreground">
           <span className="figure font-semibold text-foreground">{resultCount}</span>{' '}
           {resultCount === 1 ? 'stay matches' : 'stays match'} your filters
@@ -122,7 +233,30 @@ export default function AdvancedFilters({ filters, onChange, resultCount }: Adva
         </div>
       </div>
 
-      <div className="mt-6 grid gap-x-8 gap-y-6 md:grid-cols-2">
+      {active.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-1.5" aria-label="Active filters">
+          {active.map((a, i) => (
+            <button
+              key={a.label + i}
+              type="button"
+              onClick={a.clear}
+              className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-xs font-medium capitalize text-primary-foreground transition-opacity hover:opacity-85"
+              aria-label={`Remove filter ${a.label}`}
+            >
+              {a.label} <X className="h-3 w-3" />
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => onChange(DEFAULT_FILTERS)}
+            className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+          >
+            Clear all
+          </button>
+        </div>
+      )}
+
+      <div className={cn('mt-6', rail ? 'space-y-7' : 'grid gap-x-8 gap-y-6 md:grid-cols-2')}>
         {/* Budget */}
         <div>
           <div className="flex items-baseline justify-between">
@@ -131,6 +265,9 @@ export default function AdvancedFilters({ filters, onChange, resultCount }: Adva
               {formatINR(filters.budget[0])} – {formatINR(filters.budget[1])}
             </span>
           </div>
+          {prices && prices.length > 0 && (
+            <PriceHistogram prices={prices} range={filters.budget} />
+          )}
           <Slider
             min={3000}
             max={30000}
@@ -171,14 +308,14 @@ export default function AdvancedFilters({ filters, onChange, resultCount }: Adva
                 active={filters.types.includes(t)}
                 onClick={() => set({ types: toggleInList(filters.types, t) })}
               >
-                {t}
+                {t}<Count n={counts?.types[t]} />
               </Chip>
             ))}
           </div>
         </div>
 
         {/* Gender + sharing */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className={cn(!rail && 'grid grid-cols-2 gap-4', rail && 'space-y-5')}>
           <div>
             <SectionLabel>For</SectionLabel>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -188,7 +325,7 @@ export default function AdvancedFilters({ filters, onChange, resultCount }: Adva
                   active={filters.gender === g}
                   onClick={() => set({ gender: filters.gender === g ? null : g })}
                 >
-                  {g}
+                  {g}<Count n={counts?.genders[g]} />
                 </Chip>
               ))}
             </div>
@@ -219,7 +356,7 @@ export default function AdvancedFilters({ filters, onChange, resultCount }: Adva
                 active={filters.furnishing.includes(f)}
                 onClick={() => set({ furnishing: toggleInList(filters.furnishing, f) })}
               >
-                {f}
+                {f}<Count n={counts?.furnishing[f]} />
               </Chip>
             ))}
           </div>
@@ -231,6 +368,7 @@ export default function AdvancedFilters({ filters, onChange, resultCount }: Adva
             />
             <span className="flex items-center gap-1.5 font-medium">
               <BadgeCheck className="h-4 w-4 text-primary" /> Verified listings only
+              {counts && <span className="figure text-xs text-muted-foreground">{counts.verified}</span>}
             </span>
           </label>
           <label className="mt-3 flex cursor-pointer items-center gap-2.5 text-sm">
@@ -241,6 +379,7 @@ export default function AdvancedFilters({ filters, onChange, resultCount }: Adva
             />
             <span className="flex items-center gap-1.5 font-medium">
               <TrainFront className="h-4 w-4 text-primary" /> Near transit (≤ 1.5 km)
+              {counts && <span className="figure text-xs text-muted-foreground">{counts.nearTransit}</span>}
             </span>
           </label>
         </div>
@@ -248,7 +387,7 @@ export default function AdvancedFilters({ filters, onChange, resultCount }: Adva
         {/* Amenities */}
         <div>
           <SectionLabel>Must-have amenities</SectionLabel>
-          <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3">
+          <div className={cn('mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2', rail ? 'sm:grid-cols-3 lg:grid-cols-2' : 'sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3')}>
             {ALL_AMENITIES.map(amenity => {
               const Icon = amenityIcons[amenity];
               const id = `filter-amenity-${amenity.replace(/\s/g, '-')}`;
@@ -265,6 +404,11 @@ export default function AdvancedFilters({ filters, onChange, resultCount }: Adva
                   />
                   {Icon && <Icon className="h-3.5 w-3.5 text-primary" />}
                   {amenity}
+                  {counts && (
+                    <span className="figure ml-auto text-[11px] text-muted-foreground">
+                      {counts.amenities[amenity] ?? 0}
+                    </span>
+                  )}
                 </label>
               );
             })}

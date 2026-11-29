@@ -77,9 +77,9 @@ export default function HostDashboardPage() {
   if (!user) {
     return (
       <div className="container mx-auto max-w-xl px-4 py-16 text-center">
-        <h1 className="section-title">Host on StudentStay</h1>
+        <h1 className="page-title">Host on StudentStay</h1>
         <p className="section-lede mt-3">
-          List your PG, flat or hostel room in front of Sharda students. Sign in first —
+          List your PG, flat or hostel room in front of students at every campus hub. Sign in first —
           hosting starts from your account.
         </p>
         <Button asChild size="lg" className="mt-6">
@@ -95,9 +95,9 @@ export default function HostDashboardPage() {
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-md bg-primary text-primary-foreground">
           <Building2 className="h-6 w-6" />
         </span>
-        <h1 className="section-title mt-5">Host on StudentStay</h1>
+        <h1 className="page-title mt-5">Host on StudentStay</h1>
         <p className="section-lede mt-3">
-          Run a PG, rent out a flat, or manage hostel rooms near Sharda? Switch this account
+          Run a PG, rent out a flat, or manage hostel rooms near a campus hub? Switch this account
           to a host account and publish your first listing. Every listing is reviewed by our
           team before it goes live, and your exact address and phone stay private until you
           choose to share them in a chat.
@@ -171,7 +171,7 @@ export default function HostDashboardPage() {
     <div className="container mx-auto px-4 py-10 md:py-14">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="section-title">Your listings</h1>
+          <h1 className="page-title">Your listings</h1>
           <p className="section-lede mt-2">
             Drafts are private. A listing goes public only after our team approves it.
           </p>
@@ -213,7 +213,7 @@ export default function HostDashboardPage() {
         ) : (
           <ul className="space-y-4">
             {listings.map(listing => (
-              <li key={listing.id} className="rounded-lg border border-border bg-card p-5">
+              <li key={listing.id} className="sheet p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">

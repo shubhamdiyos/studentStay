@@ -95,7 +95,7 @@ export default function RoommatesPage() {
 
   return (
     <div className="container mx-auto px-4 py-10 md:py-14">
-      <h1 className="section-title">Find a roommate you can actually live with</h1>
+      <h1 className="page-title">Find a roommate you can actually live with</h1>
       <p className="section-lede mt-2">
         Six questions, one honest score. Every match shows its working —
         budget, sleep, food, study habits, cleanliness and guests — so an 87
@@ -103,7 +103,8 @@ export default function RoommatesPage() {
       </p>
 
       {/* The quiz */}
-      <section aria-label="Your preferences" className="mt-9 rounded-lg border border-border bg-card p-5 sm:p-7">
+      <section aria-label="Your preferences" className="mt-9 sheet p-5 sm:p-7">
+        <h2 className="sr-only">Your preferences</h2>
         <div className="grid gap-x-10 gap-y-6 md:grid-cols-2">
           <div>
             <div className="flex items-baseline justify-between">
@@ -170,7 +171,7 @@ export default function RoommatesPage() {
         </h2>
         <div className="mt-6 grid gap-5 lg:grid-cols-2">
           {results.map(({ profile, score, factors }) => (
-            <article key={profile.id} className="flex flex-col rounded-lg border border-border bg-card p-5 shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_10px_28px_-14px_hsl(var(--foreground)/0.2)] sm:p-6">
+            <article key={profile.id} className="flex flex-col sheet p-5 sm:p-6">
               <div className="flex items-start gap-4">
                 <Avatar className="h-16 w-16 border border-border">
                   <AvatarImage src={profile.avatarUrl} alt={profile.name} />
@@ -186,13 +187,13 @@ export default function RoommatesPage() {
                 </div>
                 <div className={cn('figure rounded-lg px-3 py-2 text-center', scoreTone(score))}>
                   <span className="block text-2xl font-semibold leading-none">{score}</span>
-                  <span className="mt-1 block text-[10px] font-medium uppercase tracking-wide opacity-80">
+                  <span className="mt-1 block text-[11px] font-medium uppercase tracking-wide">
                     match
                   </span>
                 </div>
               </div>
 
-              <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{profile.bio}</p>
+              <p className="mt-4 max-w-[65ch] text-sm leading-relaxed text-muted-foreground">{profile.bio}</p>
 
               <dl className="mt-5 space-y-2.5 border-t border-dashed border-border pt-4">
                 {factors.map(f => (
@@ -216,7 +217,7 @@ export default function RoommatesPage() {
             </article>
           ))}
         </div>
-        <p className="mt-8 max-w-2xl text-sm text-muted-foreground">
+        <p className="mt-8 max-w-[65ch] text-sm text-muted-foreground">
           How the score is built: budget agreement counts 20%, sleep and study
           habits 18% each, cleanliness 16%, food and guests 14% each. The full
           formula — and why it is a rule, not a black box — is in the project

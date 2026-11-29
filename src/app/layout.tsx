@@ -28,9 +28,9 @@ const fontMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'StudentStay — Student housing near Sharda University',
+  title: 'StudentStay — Student housing, honestly ranked',
   description:
-    'Find PGs, hostels, rooms and flats near Sharda University, Greater Noida — ranked by a transparent scoring engine, with roommate compatibility matching.',
+    'Find PGs, hostels, rooms and flats near your campus — ranked by a transparent scoring engine whose weights are published, with roommate compatibility matching.',
 };
 
 export default function RootLayout({

@@ -16,6 +16,8 @@ import {
   MapPin,
   MessageSquare,
   Scale,
+  Star,
+  TrainFront,
 } from 'lucide-react';
 import Link from 'next/link';
 import EnquiryForm from '@/components/enquiry/EnquiryForm';
@@ -30,11 +32,13 @@ import {
   COMPARE_KEY,
   FAVORITES_KEY,
   MAX_COMPARE,
+  formatHubMoney,
   formatINR,
   readIdList,
   toCardData,
   writeIdList,
 } from '@/lib/property-utils';
+import { getHub } from '@/lib/hubs';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
@@ -92,7 +96,7 @@ export default function PropertyDetailPage() {
   if (loading && !property) {
     return (
       <div className="container mx-auto px-4 py-16 text-center">
-        <p className="font-display text-2xl italic text-muted-foreground">Loading this stay…</p>
+        <p className="font-display text-2xl text-muted-foreground">Loading this stay…</p>
       </div>
     );
   }
@@ -147,7 +151,7 @@ export default function PropertyDetailPage() {
   };
 
   const figures: Array<{ label: string; value: string }> = [
-    { label: 'Rent', value: `${formatINR(property.price)}/mo` },
+    { label: 'Rent', value: `${formatHubMoney(property.price, property.hubId)}/mo` },
     ...(property.deposit !== undefined
       ? [{ label: 'Deposit', value: formatINR(property.deposit) }]
       : []),
@@ -176,6 +180,24 @@ export default function PropertyDetailPage() {
     { label: 'For', value: property.gender },
   ];
 
+  const hubName = getHub(property.hubId).name;
+
+  const verifiedDateLabel = property.verifiedAt
+    ? new Date(property.verifiedAt).toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      })
+    : null;
+
+  /* The two photographs shown beside the lead in the mosaic. */
+  const sidePhotoIdx =
+    property.photos.length > 2
+      ? [1, 2].map(k => (activePhoto + k) % property.photos.length)
+      : property.photos.length === 2
+        ? [1 - activePhoto]
+        : [];
+
   return (
     <div className="container mx-auto px-4 py-8">
       <Button asChild variant="ghost" className="mb-5 -ml-2 text-muted-foreground hover:text-primary">
@@ -184,25 +206,90 @@ export default function PropertyDetailPage() {
         </Link>
       </Button>
 
-      <div className="grid gap-8 lg:grid-cols-[1.5fr_1fr]">
-        {/* Gallery */}
+      {/* Title block + trust row — the facts a student checks first,
+          stated before a single photograph. */}
+      <div className="max-w-3xl">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="secondary">{property.type}</Badge>
+          <Badge variant="secondary">{property.gender}</Badge>
+          <Badge variant="secondary">
+            <BedDouble className="mr-1 h-3.5 w-3.5" />
+            {property.occupancy === 1 ? 'Single occupancy' : `${property.occupancy} sharing`}
+          </Badge>
+          {property.verified && (
+            <Badge className="border-transparent bg-primary text-primary-foreground">
+              <BadgeCheck className="mr-1 h-3.5 w-3.5" /> Verified listing
+            </Badge>
+          )}
+        </div>
+        <h1 className="page-title mt-3">{property.title}</h1>
+        <p className="mt-1.5 flex items-center gap-1.5 text-muted-foreground">
+          <MapPin className="h-4 w-4 text-primary" /> {property.location.address}
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-dashed border-border py-3 text-sm">
+          {property.verified ? (
+            <span className="flex items-center gap-1.5 font-medium text-primary">
+              <BadgeCheck className="h-4 w-4" />
+              Physically verified
+              {verifiedDateLabel && <span className="figure font-normal text-muted-foreground">· {verifiedDateLabel}</span>}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">Not yet physically verified</span>
+          )}
+          <span className="flex items-center gap-1.5">
+            <Star className="h-4 w-4 fill-accent stroke-accent" />
+            <span className="figure font-semibold">{property.rating.toFixed(1)}</span>
+            <span className="text-muted-foreground">· {property.reviewsCount} reviews</span>
+          </span>
+          <span className="figure text-muted-foreground">
+            {property.distanceToCampusKm.toFixed(1)} km from {hubName}
+          </span>
+          {property.nearestTransit && (
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <TrainFront className="h-4 w-4 text-primary" />
+              {property.nearestTransit.name} · {property.nearestTransit.distanceKm.toFixed(1)} km
+            </span>
+          )}
+          {property.bedsAvailable !== undefined && (
+            <span className="figure font-medium">
+              {property.bedsAvailable === 0 ? 'Full right now' : `${property.bedsAvailable} beds free`}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1.5fr_1fr]">
+        {/* Gallery — mosaic: one lead photograph, the next two beside
+            it; clicking any cell promotes it to the lead. */}
         <div>
-          <div className="relative overflow-hidden rounded-lg border border-border">
-            <Image
-              src={property.photos[activePhoto]}
-              alt={property.title}
-              width={1200}
-              height={750}
-              className="aspect-[16/10] w-full object-cover"
-              priority
-            />
-            {property.verified && (
-              <Badge className="absolute left-4 top-4 bg-primary text-primary-foreground border-transparent shadow">
-                <BadgeCheck className="mr-1 h-3.5 w-3.5" /> Verified listing
-              </Badge>
+          <div className={cn('grid gap-3', property.photos.length > 1 && 'sm:grid-cols-3')}>
+            <div className="relative overflow-hidden rounded-lg border border-border sm:col-span-2">
+              <Image
+                src={property.photos[activePhoto]}
+                alt={property.title}
+                width={1200}
+                height={750}
+                className="aspect-[16/10] h-full w-full object-cover"
+                priority
+              />
+            </div>
+            {property.photos.length > 1 && (
+              <div className={cn('grid gap-3', property.photos.length > 2 ? 'grid-rows-2' : 'grid-rows-1')}>
+                {sidePhotoIdx.map(i => (
+                  <button
+                    key={property.photos[i] + i}
+                    type="button"
+                    onClick={() => setActivePhoto(i)}
+                    aria-label={`Show photo ${i + 1}`}
+                    className="relative min-h-24 overflow-hidden rounded-lg border border-border opacity-90 transition-opacity hover:opacity-100"
+                  >
+                    <Image src={property.photos[i]} alt="" fill className="object-cover" sizes="400px" />
+                  </button>
+                ))}
+              </div>
             )}
           </div>
-          {property.photos.length > 1 && (
+          {property.photos.length > 3 && (
             <div className="mt-3 flex gap-3">
               {property.photos.map((photo, i) => (
                 <button
@@ -253,8 +340,8 @@ export default function PropertyDetailPage() {
                 <MapPin className="h-5 w-5 text-primary" /> {property.location.address}
               </p>
               <p className="figure mt-2 text-sm text-muted-foreground">
-                {property.location.lat.toFixed(4)}° N, {property.location.lng.toFixed(4)}° E ·{' '}
-                {property.distanceToCampusKm.toFixed(2)} km from the Sharda University main gate
+                {property.location.lat.toFixed(4)}, {property.location.lng.toFixed(4)} ·{' '}
+                {property.distanceToCampusKm.toFixed(2)} km from the {hubName} main gate
               </p>
               <Button asChild variant="outline" size="sm" className="mt-4">
                 <Link href="/map">See it on the map</Link>
@@ -267,41 +354,73 @@ export default function PropertyDetailPage() {
           <ReviewSection propertyId={property.id} propertyTitle={property.title} />
         </div>
 
-        {/* Sidebar: figures, score, host, actions */}
+        {/* Sidebar: one sticky action card (price, figures, host,
+            actions), then the score breakdown. */}
         <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">{property.type}</Badge>
-              <Badge variant="secondary">{property.gender}</Badge>
-              <Badge variant="secondary">
-                <BedDouble className="mr-1 h-3.5 w-3.5" />
-                {property.occupancy === 1 ? 'Single occupancy' : `${property.occupancy} sharing`}
-              </Badge>
+          <div className="sheet p-5">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="figure text-[1.7rem] font-semibold leading-none">
+                {formatHubMoney(property.price, property.hubId)}
+                <span className="ml-1 text-sm font-normal text-muted-foreground">/ month</span>
+              </p>
+              <p className="flex flex-shrink-0 items-center gap-1 text-sm text-muted-foreground">
+                <Star className="h-4 w-4 fill-accent stroke-accent" />
+                <span className="figure font-semibold text-foreground">{property.rating.toFixed(1)}</span>
+                ({property.reviewsCount})
+              </p>
             </div>
-            <h1 className="mt-3 font-display text-4xl font-semibold leading-tight tracking-tight">
-              {property.title}
-            </h1>
-            <p className="mt-1.5 flex items-center gap-1.5 text-muted-foreground">
-              <MapPin className="h-4 w-4 text-primary" /> {property.location.address}
-            </p>
+
+            <dl className="mt-4">
+              {figures.slice(1).map((f, i) => (
+                <div
+                  key={f.label}
+                  className={cn(
+                    'flex items-baseline justify-between py-2.5',
+                    i !== 0 && 'border-t border-dashed border-border',
+                  )}
+                >
+                  <dt className="text-sm text-muted-foreground">{f.label}</dt>
+                  <dd className="figure text-sm font-semibold">{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <div className="border-t border-dashed border-border pt-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                Hosted by
+              </p>
+              <p className="mt-1.5 font-display text-xl font-semibold">{property.host.name}</p>
+              <p className="text-sm text-muted-foreground">
+                {property.host.role} · hosting since {property.host.since}
+              </p>
+            </div>
+
+            <div className="mt-4 flex flex-col gap-2">
+              <Button size="lg" onClick={() => setIsEnquiryFormOpen(true)}>
+                <MessageSquare className="mr-2 h-5 w-5" /> Send enquiry
+              </Button>
+              <VisitRequest propertyId={property.id} propertyTitle={property.title} />
+              <div className="flex gap-2">
+                <Button variant="outline" className="flex-1" onClick={toggleFavorite}>
+                  <Heart className={cn('mr-2 h-4 w-4', isFavorite && 'fill-destructive stroke-destructive')} />
+                  {isFavorite ? 'Saved' : 'Save'}
+                </Button>
+                <Button variant="outline" className="flex-1" onClick={toggleCompare}>
+                  <Scale className="mr-2 h-4 w-4" />
+                  {inCompare ? 'In compare tray' : 'Compare'}
+                </Button>
+              </div>
+              <div className="flex justify-center pt-1">
+                <ReportListingButton
+                  propertyId={property.id}
+                  propertyTitle={property.title}
+                  propertyPrice={property.price}
+                />
+              </div>
+            </div>
           </div>
 
-          <dl className="overflow-hidden rounded-lg border border-border bg-card">
-            {figures.map((f, i) => (
-              <div
-                key={f.label}
-                className={cn(
-                  'flex items-baseline justify-between px-5 py-3',
-                  i !== 0 && 'border-t border-dashed border-border',
-                )}
-              >
-                <dt className="text-sm text-muted-foreground">{f.label}</dt>
-                <dd className="figure text-sm font-semibold">{f.value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <div className="rounded-lg border border-border bg-card p-5">
+          <div className="sheet p-5">
             <div className="flex items-baseline justify-between">
               <h2 className="font-display text-lg font-semibold">Match for a typical budget</h2>
               <span className="figure text-2xl font-semibold text-primary">
@@ -327,39 +446,6 @@ export default function PropertyDetailPage() {
                   </span>
                 </div>
               ))}
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-border bg-card p-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              Hosted by
-            </p>
-            <p className="mt-1.5 font-display text-xl font-semibold">{property.host.name}</p>
-            <p className="text-sm text-muted-foreground">
-              {property.host.role} · hosting since {property.host.since}
-            </p>
-            <div className="mt-4 flex flex-col gap-2">
-              <Button size="lg" onClick={() => setIsEnquiryFormOpen(true)}>
-                <MessageSquare className="mr-2 h-5 w-5" /> Send enquiry
-              </Button>
-              <VisitRequest propertyId={property.id} propertyTitle={property.title} />
-              <div className="flex gap-2">
-                <Button variant="outline" className="flex-1" onClick={toggleFavorite}>
-                  <Heart className={cn('mr-2 h-4 w-4', isFavorite && 'fill-destructive stroke-destructive')} />
-                  {isFavorite ? 'Saved' : 'Save'}
-                </Button>
-                <Button variant="outline" className="flex-1" onClick={toggleCompare}>
-                  <Scale className="mr-2 h-4 w-4" />
-                  {inCompare ? 'In compare tray' : 'Compare'}
-                </Button>
-              </div>
-              <div className="flex justify-center pt-1">
-                <ReportListingButton
-                  propertyId={property.id}
-                  propertyTitle={property.title}
-                  propertyPrice={property.price}
-                />
-              </div>
             </div>
           </div>
         </aside>

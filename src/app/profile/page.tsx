@@ -19,7 +19,7 @@ export default function ProfilePage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [phone, setPhone] = useState("");
-  const [university, setUniversity] = useState("Sharda University");
+  const [university, setUniversity] = useState("");
   const [programme, setProgramme] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isUpgrading, setIsUpgrading] = useState(false);
@@ -94,7 +94,7 @@ export default function ProfilePage() {
 
   return (
     <div className="container mx-auto px-4 py-10 md:py-14">
-      <h1 className="section-title">Your profile</h1>
+      <h1 className="page-title">Your profile</h1>
       <p className="section-lede mt-2">
         Who you are on StudentStay, and what you have been looking at.
       </p>
@@ -159,7 +159,7 @@ export default function ProfilePage() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="university">University</Label>
-                <Input id="university" type="text" value={university} onChange={e => setUniversity(e.target.value)} className="bg-background" />
+                <Input id="university" type="text" value={university} onChange={e => setUniversity(e.target.value)} placeholder="Your university" className="bg-background" />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="programme">Programme</Label>
