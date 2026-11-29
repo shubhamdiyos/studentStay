@@ -12,7 +12,6 @@ import {
   MapPin,
   MessageCircle,
   Scale,
-  Sparkles,
   Star,
 } from 'lucide-react';
 import type { PropertyCardData } from '@/lib/types';
@@ -22,7 +21,6 @@ import { useState, useEffect } from 'react';
 import EnquiryForm from '@/components/enquiry/EnquiryForm';
 import { cn } from '@/lib/utils';
 import { useToast } from "@/hooks/use-toast";
-import { amenityIcons } from './amenityIcons';
 import {
   COMPARE_KEY,
   FAVORITES_KEY,
@@ -56,7 +54,7 @@ function scoreReasons(data: PropertyCardData): string[] {
 
 export default function PropertyCard(data: PropertyCardData) {
   const {
-    id, title, description, amenities, price, locationText, imageUrl,
+    id, title, amenities, price, locationText, imageUrl,
     imageHint = "property image", matchScore, type, gender, occupancy,
     distanceKm, verified, rating, reviewsCount, hubId, nearestTransit,
   } = data;
@@ -115,10 +113,10 @@ export default function PropertyCard(data: PropertyCardData) {
 
   return (
     <>
-      <article className="w-full overflow-hidden flex flex-col group bg-card border border-border rounded-lg shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_10px_28px_-14px_hsl(var(--foreground)/0.22)] transition-shadow duration-300 hover:shadow-[0_2px_3px_hsl(var(--foreground)/0.07),0_18px_38px_-14px_hsl(var(--foreground)/0.3)]">
+      <article className="sheet group flex w-full flex-col overflow-hidden transition-shadow duration-300 hover:shadow-[0_2px_3px_hsl(var(--foreground)/0.07),0_20px_40px_-16px_hsl(var(--foreground)/0.3)]">
         <div className="relative">
           <Link href={`/property/${id}`} className="block">
-            <div className="relative w-full h-52 sm:h-56 overflow-hidden">
+            <div className="relative aspect-[4/3] w-full overflow-hidden">
               <Image
                 src={imageUrl}
                 alt={title}
@@ -126,7 +124,7 @@ export default function PropertyCard(data: PropertyCardData) {
                 style={{ objectFit: 'cover' }}
                 className="transition-transform duration-500 group-hover:scale-[1.04]"
                 data-ai-hint={imageUrl.startsWith('https://picsum.photos') ? imageHint : undefined}
-                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
               />
             </div>
           </Link>
@@ -170,72 +168,60 @@ export default function PropertyCard(data: PropertyCardData) {
           </div>
         </div>
 
-        <div className="flex flex-col flex-grow px-4 pt-4 pb-4">
-          <Link href={`/property/${id}`} className="block">
-            <h3 className="font-display text-xl font-semibold leading-snug text-foreground group-hover:text-primary transition-colors line-clamp-1">
+        <div className="flex flex-grow flex-col px-4 pb-4 pt-3.5">
+          {/* Price leads: the figure a student actually decides on. */}
+          <div className="flex items-start justify-between gap-3">
+            <p className="figure text-[1.35rem] font-semibold leading-none text-foreground">
+              {formatHubMoney(price, hubId)}
+              <span className="ml-1 text-xs font-normal text-muted-foreground">/ month</span>
+            </p>
+            <p className="flex flex-shrink-0 items-center gap-1 text-xs text-muted-foreground">
+              <Star className="h-3.5 w-3.5 fill-accent stroke-accent" />
+              <span className="figure font-semibold text-foreground">{rating.toFixed(1)}</span>
+              <span>({reviewsCount})</span>
+            </p>
+          </div>
+
+          <Link href={`/property/${id}`} className="mt-2 block">
+            <h3 className="font-display text-lg font-semibold leading-snug text-foreground transition-colors line-clamp-1 group-hover:text-primary">
               {title}
             </h3>
           </Link>
-          <div className="flex items-center text-sm text-muted-foreground pt-1">
-            <MapPin className="h-4 w-4 mr-1.5 flex-shrink-0 text-primary" />
+          <div className="flex items-center pt-1 text-sm text-muted-foreground">
+            <MapPin className="mr-1.5 h-4 w-4 flex-shrink-0 text-primary" />
             <span className="truncate">{locationText}</span>
-            <span className="figure text-xs ml-2 flex-shrink-0">{distanceKm.toFixed(1)} km</span>
+            <span className="figure ml-2 flex-shrink-0 text-xs">{distanceKm.toFixed(1)} km</span>
           </div>
           {nearestTransit && (
             <p className="flex items-center gap-1.5 pt-1 text-xs text-muted-foreground">
               <TrainFront className="h-3.5 w-3.5 text-primary" />
-              Nearest transit: {nearestTransit.name} · {nearestTransit.distanceKm.toFixed(1)} km
+              {nearestTransit.name} · {nearestTransit.distanceKm.toFixed(1)} km
             </p>
           )}
 
-          <p className="text-sm text-muted-foreground leading-relaxed line-clamp-2 mt-2.5">
-            {description}
-          </p>
-
           {reasons.length > 0 && (
-            <p className="text-xs font-medium text-primary mt-2.5">
+            <p className="mt-2 text-xs font-medium text-primary">
               {reasons.join(' · ')}
             </p>
           )}
 
-          <div className="flex flex-wrap gap-1.5 mt-3">
+          <div className="mt-3 flex flex-wrap gap-1.5">
             <Badge variant="secondary" className="text-xs font-medium">
               {type} · {gender}
             </Badge>
             <Badge variant="secondary" className="text-xs font-medium">
-              <BedDouble className="h-3 w-3 mr-1" />
+              <BedDouble className="mr-1 h-3 w-3" />
               {occupancy === 1 ? 'Single occupancy' : `${occupancy} sharing`}
             </Badge>
-            {amenities.slice(0, 2).map((amenity) => {
-              const IconComponent = amenityIcons[amenity.toLowerCase()] || Sparkles;
-              return (
-                <Badge key={amenity} variant="outline" className="text-xs capitalize font-medium">
-                  <IconComponent className="h-3 w-3 mr-1" />
-                  {amenity}
-                </Badge>
-              );
-            })}
-            {amenities.length > 2 && (
-              <Badge variant="outline" className="text-xs font-medium">+{amenities.length - 2} more</Badge>
+            {amenities.length > 0 && (
+              <Badge variant="outline" className="text-xs font-medium">
+                {amenities.length} amenities
+              </Badge>
             )}
           </div>
 
           <div className="flex-grow" />
-          <div className="flex items-end justify-between border-t border-dashed border-border pt-3.5 mt-4">
-            <div>
-              <div className="figure text-xl font-semibold text-foreground">
-                {formatHubMoney(price, hubId)}
-                <span className="text-xs font-normal text-muted-foreground ml-1">/ month</span>
-              </div>
-              <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
-                <Star className="h-3.5 w-3.5 fill-accent stroke-accent" />
-                <span className="figure font-medium text-foreground">{rating.toFixed(1)}</span>
-                <span>({reviewsCount} reviews)</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="w-full flex gap-2 mt-3.5">
+          <div className="mt-3.5 flex gap-2 border-t border-dashed border-border pt-3.5">
             <Button
               size="sm"
               className="flex-1"
