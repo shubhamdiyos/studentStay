@@ -18,6 +18,7 @@
  */
 
 import {
+  addDoc,
   collection,
   doc,
   getDoc,
@@ -27,6 +28,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   writeBatch,
@@ -160,8 +162,11 @@ export async function createEnquiry(
     const budget = await consumeRateBudget(user.uid, ENQUIRY_BUDGET);
     if (!budget.ok) return { enquiryId: null, error: budget.error };
 
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'enquiries', enquiryId), {
+    // Two sequential writes, NOT one batch: the message rule checks
+    // thread participation with get() on the enquiry document, and in
+    // rules evaluation get() reads the pre-batch state — a message
+    // batched together with its own thread's creation would be denied.
+    await setDoc(doc(db, 'enquiries', enquiryId), {
       listingId: property.id,
       studentId: user.uid,
       hostId: host.hostId,
@@ -179,14 +184,12 @@ export async function createEnquiry(
       createdAt: serverTimestamp(),
       lastMessageAt: serverTimestamp(),
     });
-    const messageRef = doc(collection(db, 'enquiries', enquiryId, 'messages'));
-    batch.set(messageRef, {
+    await addDoc(collection(db, 'enquiries', enquiryId, 'messages'), {
       senderId: user.uid,
       kind: 'text',
       text: messageText,
       createdAt: serverTimestamp(),
     });
-    await batch.commit();
     return { enquiryId, error: null };
   } catch (error) {
     return { enquiryId: null, error: friendlyEnquiryError(error) };
