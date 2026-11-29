@@ -39,7 +39,12 @@ import {
 } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured } from './config';
 
-export type UserRole = 'student' | 'host' | 'admin';
+export type UserRole = 'student' | 'host' | 'moderator' | 'admin';
+
+/** Roles that may work the moderation/reports queues (Phase 4). */
+export function canModerate(role: UserRole): boolean {
+  return role === 'moderator' || role === 'admin';
+}
 export type UserStatus = 'active' | 'suspended';
 
 export interface User {
@@ -53,6 +58,10 @@ export interface User {
   phone?: string;
   university?: string;
   programme?: string;
+  /** Host verification (Phase 4): set by an admin only, after the
+   *  verification queue approves the host's request. */
+  verifiedHost?: boolean;
+  verifiedHostAt?: string | null;
   /** True when this session comes from the local demo fallback. */
   isDemo?: boolean;
 }
@@ -110,6 +119,8 @@ interface UserDocData {
   phone?: string;
   university?: string;
   programme?: string;
+  verifiedHost?: boolean;
+  verifiedHostAt?: unknown;
 }
 
 function mergeUser(fbUser: FirebaseUser, data: UserDocData | null): User {
@@ -124,6 +135,11 @@ function mergeUser(fbUser: FirebaseUser, data: UserDocData | null): User {
     phone: data?.phone,
     university: data?.university,
     programme: data?.programme,
+    verifiedHost: data?.verifiedHost ?? false,
+    verifiedHostAt:
+      data?.verifiedHostAt && typeof data.verifiedHostAt === 'object' && 'toDate' in (data.verifiedHostAt as object)
+        ? ((data.verifiedHostAt as { toDate: () => Date }).toDate().toISOString())
+        : (data?.verifiedHostAt as string | null | undefined) ?? null,
   };
 }
 

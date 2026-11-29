@@ -56,6 +56,18 @@ export interface Property {
   verified: boolean; // physically verified by the StudentStay team
   rating: number; // mean resident rating, 0..5
   reviewsCount: number;
+  /** Geography (Phase 4): the hub this listing belongs to and its
+   *  public area name. Listings inherit currency/locale from the hub. */
+  hubId?: string;
+  area?: string;
+  /** Nearest transit station, computed at read time in the data
+   *  layer from the per-hub stations dataset (src/lib/transit.ts). */
+  nearestTransit?: {
+    name: string;
+    line: string;
+    mode: 'metro' | 'rail' | 'brt';
+    distanceKm: number;
+  } | null;
   reviews: PropertyReview[];
   host: PropertyHost;
   aiHighlights?: string[];
@@ -89,6 +101,10 @@ export interface PropertyCardData {
   verified: boolean;
   rating: number;
   reviewsCount: number;
+  hubId?: string;
+  currency?: string;
+  locale?: string;
+  nearestTransit?: Property['nearestTransit'];
   matchScore?: number; // Deterministic ranker score (0-100), see src/lib/ranking.ts
   scoreBreakdown?: ScoreBreakdown;
   aiHighlights?: string[]; // Highlights surfaced on the card

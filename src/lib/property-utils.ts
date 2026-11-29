@@ -1,5 +1,9 @@
 import type { Property, PropertyCardData } from './types';
 import type { RankedProperty } from './ranking';
+import { formatMoney } from './currency';
+import { getHub } from './hubs';
+
+export { formatMoney };
 
 export const FAVORITES_KEY = 'favoriteProperties';
 export const COMPARE_KEY = 'compareProperties';
@@ -29,6 +33,10 @@ export function toCardData(p: Property, ranked?: RankedProperty): PropertyCardDa
     occupancy: p.occupancy,
     furnishing: p.furnishing,
     distanceKm: p.distanceToCampusKm,
+    hubId: p.hubId,
+    currency: getHub(p.hubId).currency,
+    locale: getHub(p.hubId).locale,
+    nearestTransit: p.nearestTransit ?? null,
     verified: p.verified,
     rating: p.rating,
     reviewsCount: p.reviewsCount,
@@ -39,8 +47,18 @@ export function toCardData(p: Property, ranked?: RankedProperty): PropertyCardDa
   };
 }
 
+/** Legacy name kept for existing callers: formats through the
+ *  currency-aware formatter (INR / en-IN defaults — the launch
+ *  market). New code should call formatMoney with the hub's
+ *  currency + locale. */
 export function formatINR(n: number): string {
-  return `₹${n.toLocaleString('en-IN')}`;
+  return formatMoney(n, 'INR', 'en-IN');
+}
+
+/** Format a price in the currency of the given hub. */
+export function formatHubMoney(n: number, hubId?: string): string {
+  const hub = getHub(hubId);
+  return formatMoney(n, hub.currency, hub.locale);
 }
 
 /* ------------------------------------------------------------------ */

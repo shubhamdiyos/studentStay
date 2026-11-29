@@ -21,7 +21,24 @@
 
 import { isFirebaseConfigured } from './firebase/config';
 import { mockProperties } from './mock-data';
+import { hubForArea, DEFAULT_HUB_SLUG } from './hubs';
+import { nearestTransit } from './transit';
 import type { Property, PropertyReview } from './types';
+
+/** Enrich a UI property with its hub + nearest transit station,
+ *  computed at read time (Phase 4). Distances stay in km. */
+export function enrichProperty(p: Property): Property {
+  const hubId = p.hubId ?? hubForArea(p.area ?? p.location.address.split(',')[0]).slug;
+  const near = nearestTransit(p.location, hubId);
+  return {
+    ...p,
+    hubId,
+    area: p.area ?? p.location.address.split(',')[0].trim(),
+    nearestTransit: near
+      ? { name: near.station.name, line: near.station.line, mode: near.station.mode, distanceKm: near.distanceKm }
+      : null,
+  };
+}
 
 /* ------------------------------------------------------------------ */
 /* Firestore document → UI model                                     */
@@ -46,6 +63,7 @@ export interface ListingDoc {
   moveInFrom?: string;
   amenities: string[];
   area: string;
+  hubId?: string;
   location: { lat: number; lng: number; geohash?: string };
   distanceKm: number;
   photos: string[];
@@ -62,8 +80,15 @@ export interface ListingDoc {
 }
 
 export function listingDocToProperty(id: string, d: ListingDoc): Property {
+  const hubId = d.hubId ?? hubForArea(d.area).slug ?? DEFAULT_HUB_SLUG;
+  const near = nearestTransit(d.location, hubId);
   return {
     id,
+    hubId,
+    area: d.area,
+    nearestTransit: near
+      ? { name: near.station.name, line: near.station.line, mode: near.station.mode, distanceKm: near.distanceKm }
+      : null,
     title: d.title,
     description: d.description,
     photos: d.photos ?? [],
@@ -127,7 +152,7 @@ let cataloguePromise: Promise<Property[]> | null = null;
 /** The published catalogue. Demo mode: the seed dataset, synchronously
  *  resolved. Live mode: one shared fetch of the cached API payload. */
 export function getCatalogue(): Promise<Property[]> {
-  if (!isFirebaseConfigured) return Promise.resolve(mockProperties);
+  if (!isFirebaseConfigured) return Promise.resolve(mockProperties.map(enrichProperty));
   cataloguePromise ??= fetch('/api/catalogue')
     .then(async res => {
       if (!res.ok) throw new Error(`catalogue ${res.status}`);
@@ -135,7 +160,7 @@ export function getCatalogue(): Promise<Property[]> {
       if (!Array.isArray(data.listings)) throw new Error('catalogue shape');
       return data.listings;
     })
-    .catch(() => mockProperties);
+    .catch(() => mockProperties.map(enrichProperty));
   return cataloguePromise;
 }
 
