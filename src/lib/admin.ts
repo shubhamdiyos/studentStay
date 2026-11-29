@@ -234,6 +234,30 @@ export async function moderateListing(
   }
 }
 
+/**
+ * Suspend / reactivate a user BY UID (Phase 4). There is deliberately
+ * no user listing anywhere — an admin reaches a uid from a report or
+ * an enquiry snapshot, never by browsing the users collection (the
+ * rules deny list queries there; phone numbers live on those docs).
+ * Admin-only: moderators cannot suspend users.
+ */
+export async function setUserStatusByUid(
+  admin: User,
+  targetUid: string,
+  status: 'active' | 'suspended',
+): Promise<{ error: string | null }> {
+  if (!db) return { error: 'User actions need the live backend (demo mode).' };
+  if (admin.role !== 'admin') return { error: 'Only admins can suspend or reactivate users.' };
+  if (!targetUid.trim()) return { error: 'Enter the user UID from the report or thread snapshot.' };
+  try {
+    await updateDoc(doc(db, 'users', targetUid.trim()), { status });
+    await writeAudit(admin, status === 'suspended' ? 'user.suspend' : 'user.reactivate', 'user', targetUid.trim());
+    return { error: null };
+  } catch (error) {
+    return { error: friendlyAdminError(error) };
+  }
+}
+
 export async function handleReport(
   admin: User,
   report: Report,
