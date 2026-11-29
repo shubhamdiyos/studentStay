@@ -155,6 +155,27 @@ export function validateListingValues(values: ListingFormValues, forSubmit: bool
   return errors;
 }
 
+export function listingToFormValues(l: HostListing): ListingFormValues {
+  return {
+    title: l.title ?? '',
+    type: l.type ?? 'PG',
+    gender: l.gender ?? 'Co-ed',
+    furnishing: l.furnishing ?? 'Semi Furnished',
+    occupancy: l.occupancy ?? 1,
+    price: l.price ?? 0,
+    deposit: l.deposit ?? null,
+    billsIncluded: l.billsIncluded ?? false,
+    bedsAvailable: l.bedsAvailable ?? null,
+    moveInFrom: l.moveInFrom ?? '',
+    area: l.area ?? '',
+    lat: l.location?.lat ?? 28.4733,
+    lng: l.location?.lng ?? 77.4822,
+    description: l.description ?? '',
+    amenities: l.amenities ?? [],
+    photos: l.photos ?? [],
+  };
+}
+
 export function isSubstantiveChange(original: HostListing, values: ListingFormValues): boolean {
   const changed: Record<(typeof SUBSTANTIVE_KEYS)[number], boolean> = {
     price: values.price !== original.price,
