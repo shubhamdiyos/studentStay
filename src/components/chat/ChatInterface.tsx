@@ -1,319 +1,370 @@
-
 "use client";
 
-import { useState, useEffect, useRef } from 'react';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+/**
+ * Chat — Firestore threads in live mode, the labelled local demo
+ * otherwise. Threads are enquiry threads (one per student + listing);
+ * both sides see the same component, with the counterparty resolved
+ * from the viewer's role in the thread.
+ */
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Paperclip, Send, Smile, User, Users, MessageSquare } from 'lucide-react';
-import { Badge } from '../ui/badge';
+import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/useAuth';
+import { isFirebaseConfigured } from '@/lib/firebase/config';
+import {
+  fetchListingAddress,
+  markEnquiryRead,
+  sendMessage,
+  setEnquiryStatus,
+  sharePhoneInThread,
+  subscribeMessages,
+  subscribeMyEnquiries,
+  type ChatMessage,
+  type Enquiry,
+} from '@/lib/enquiries';
+import { formatINR } from '@/lib/property-utils';
 import { cn } from '@/lib/utils';
-
-interface Message {
-  id: string;
-  sender: string; // Could be 'You', Contact name, 'System', or Enquiry Sender Name
-  text: string;
-  time: string;
-  isOwn: boolean;
-}
-
-interface Contact {
-  id: string; // Unique ID for the contact/chat thread
-  name: string;
-  avatarUrl?: string;
-  lastMessage: string;
-  unreadCount?: number;
-  propertyId?: string; // Link back to the property if it's an enquiry
-  propertyTitle?: string; // Added to display property title in chat header for enquiries
-  dataAiHint?: string;
-  isEnquiry?: boolean; // Flag to identify enquiry chats
-}
-
-// Interface for the data stored in localStorage by EnquiryForm
-interface EnquiryDetails {
-    propertyId: string;
-    propertyTitle: string;
-    timestamp: number;
-    senderName: string;
-    initialMessage: string;
-}
-
-
-// Initial mock data (will be combined with dynamic enquiries)
-const initialMockContacts: Contact[] = [
-  { id: 'host-1', name: 'Host: Rakesh Sharma', avatarUrl: 'https://picsum.photos/seed/host1/40/40', lastMessage: "Yes, it's available.", unreadCount: 2, dataAiHint: "man portrait" },
-  { id: 'student-1', name: 'Student: Priya Singh', avatarUrl: 'https://picsum.photos/seed/student1/40/40', lastMessage: 'Can I visit today?', dataAiHint: "woman smiling" },
-  { id: 'group-1', name: 'Property Inquiry Group', avatarUrl: undefined, lastMessage: 'New listing shared!', dataAiHint: "group discussion" },
-];
-
-const initialMockMessages: { [contactId: string]: Message[] } = {
-  'host-1': [
-    { id: 'm1', sender: 'Rakesh Sharma', text: "Hello! Thanks for your interest in 'Cozy 2BHK'.", time: '10:00 AM', isOwn: false },
-    { id: 'm2', sender: 'You', text: 'Hi Rakesh, is the property still available for rent from next month?', time: '10:01 AM', isOwn: true },
-    { id: 'm3', sender: 'Rakesh Sharma', text: "Yes, it's available. Would you like to schedule a visit?", time: '10:02 AM', isOwn: false },
-  ],
-  'student-1': [
-    { id: 'm4', sender: 'Priya Singh', text: 'Hey! Is the studio apartment available?', time: 'Yesterday', isOwn: false },
-    { id: 'm5', sender: 'You', text: 'Hi Priya, which one are you referring to?', time: 'Yesterday', isOwn: true },
-  ],
-  'group-1': [
-    { id: 'm6', sender: 'Admin', text: 'Shared new listing: Luxury PG near Gate 3', time: '2 hours ago', isOwn: false },
-  ]
-};
+import {
+  Flag,
+  Lock,
+  MapPin,
+  MessageSquare,
+  Phone,
+  Send,
+  ShieldAlert,
+} from 'lucide-react';
+import DemoChatInterface from './DemoChatInterface';
 
 export default function ChatInterface() {
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [messages, setMessages] = useState<{ [contactId: string]: Message[] }>({});
-  const [activeContact, setActiveContact] = useState<Contact | null>(null);
-  const [newMessage, setNewMessage] = useState('');
+  return isFirebaseConfigured ? <LiveChatInterface /> : <DemoChatInterface />;
+}
+
+function LiveChatInterface() {
+  const { user, loading } = useAuth();
+  const { toast } = useToast();
+  const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [address, setAddress] = useState<{ addressLine: string; landmarkNotes?: string } | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
-  // Effect to load initial data and check for pending enquiries from localStorage
-  useEffect(() => {
-    let newContacts = [...initialMockContacts];
-    let newMessages = { ...initialMockMessages };
-    let contactToSelect: Contact | null = null;
-    let needsUpdate = false;
-
-    try {
-      const keysToRemove: string[] = [];
-      for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i);
-          if (key?.startsWith('pendingEnquiry_')) {
-              const item = localStorage.getItem(key);
-              if (item) {
-                  const enquiryDetails: EnquiryDetails = JSON.parse(item);
-                  const contactId = `enquiry-${enquiryDetails.propertyId}-${enquiryDetails.timestamp}`; // Unique ID
-
-                  // Check if this enquiry chat already exists
-                  if (!newContacts.some(c => c.id === contactId)) {
-                      const newContact: Contact = {
-                          id: contactId,
-                          name: `Enquiry: ${enquiryDetails.propertyTitle}`,
-                          lastMessage: enquiryDetails.initialMessage || 'Enquiry initiated.',
-                          propertyId: enquiryDetails.propertyId,
-                          propertyTitle: enquiryDetails.propertyTitle, // Store property title
-                          unreadCount: 1, 
-                          dataAiHint: "question mark", 
-                          isEnquiry: true,
-                      };
-                      newContacts = [newContact, ...newContacts]; 
-
-                      const systemMessage: Message = {
-                           id: `msg-${contactId}-sys`,
-                           sender: 'System',
-                           text: `Enquiry started for property: ${enquiryDetails.propertyTitle} by ${enquiryDetails.senderName}.`,
-                           time: new Date(enquiryDetails.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                           isOwn: false
-                      };
-                      const userMessage: Message = {
-                          id: `msg-${contactId}-init`,
-                          sender: enquiryDetails.senderName, 
-                          text: enquiryDetails.initialMessage,
-                          time: new Date(enquiryDetails.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                          isOwn: false 
-                      };
-                      newMessages[contactId] = [systemMessage, userMessage];
-
-                       if (!contactToSelect) {
-                         contactToSelect = newContact; 
-                       }
-                      needsUpdate = true;
-                  }
-                  keysToRemove.push(key);
-              }
-          }
-      }
-      keysToRemove.forEach(key => localStorage.removeItem(key));
-
-    } catch (error) {
-        console.error("Error processing pending enquiries from localStorage:", error);
-    }
-
-     if (needsUpdate || contacts.length === 0) {
-       const combinedContacts = newContacts.reduce((acc, contact) => {
-         if (!acc.some(existing => existing.id === contact.id)) {
-           acc.push(contact);
-         }
-         return acc;
-       }, [] as Contact[]);
-
-       setContacts(combinedContacts);
-       setMessages(prev => ({ ...prev, ...newMessages })); 
-
-        if (contactToSelect) {
-            setActiveContact(contactToSelect);
-        } else if (!activeContact && combinedContacts.length > 0) {
-            setActiveContact(combinedContacts[0]);
-        }
-    } else if (!activeContact && contacts.length > 0) {
-         setActiveContact(contacts[0]);
-    }
-
-  }, []); 
+  const active = useMemo(
+    () => enquiries.find(e => e.id === activeId) ?? enquiries[0] ?? null,
+    [enquiries, activeId],
+  );
 
   useEffect(() => {
-      if (scrollAreaRef.current) {
-           const viewport = scrollAreaRef.current.querySelector('div[data-radix-scroll-area-viewport]') as HTMLDivElement;
-           if (viewport) {
-               viewport.scrollTop = viewport.scrollHeight;
-           }
-      }
-  }, [messages, activeContact]);
+    if (!user) return;
+    return subscribeMyEnquiries(user, setEnquiries);
+  }, [user]);
 
+  useEffect(() => {
+    if (!active) {
+      setMessages([]);
+      return;
+    }
+    return subscribeMessages(active.id, setMessages);
+  }, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newMessage.trim() === '' || !activeContact) return;
+  // Clear my unread flag when I open a thread.
+  useEffect(() => {
+    if (user && active) void markEnquiryRead(user, active);
+  }, [user, active?.id, active?.studentUnread, active?.hostUnread]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const newMsg: Message = {
-      id: `msg-${activeContact.id}-${Date.now()}`, 
-      sender: 'You', 
-      text: newMessage,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      isOwn: true,
+  // The precise address unlocks for a participant once the enquiry is
+  // open/responded (the rules gate the read itself).
+  useEffect(() => {
+    let live = true;
+    setAddress(null);
+    if (active && user && user.uid === active.studentId && active.status !== 'closed' && active.status !== 'spam') {
+      void fetchListingAddress(active.listingId).then(result => {
+        if (live) setAddress(result);
+      });
+    }
+    return () => {
+      live = false;
     };
+  }, [active?.id, active?.status, user]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    setMessages(prevMessages => ({
-      ...prevMessages,
-      [activeContact.id]: [...(prevMessages[activeContact.id] || []), newMsg],
-    }));
+  useEffect(() => {
+    if (scrollAreaRef.current) {
+      const viewport = scrollAreaRef.current.querySelector(
+        'div[data-radix-scroll-area-viewport]',
+      ) as HTMLDivElement | null;
+      if (viewport) viewport.scrollTop = viewport.scrollHeight;
+    }
+  }, [messages, active?.id]);
 
-    setContacts(prevContacts => prevContacts.map(contact =>
-        contact.id === activeContact.id
-            ? { ...contact, lastMessage: `You: ${newMessage}` } 
-            : contact
-    ));
+  if (loading) {
+    return (
+      <p className="py-10 text-center font-display text-xl italic text-muted-foreground">
+        Loading your messages…
+      </p>
+    );
+  }
 
-    setNewMessage('');
+  if (!user) {
+    return (
+      <div className="rounded-lg border border-border bg-card px-6 py-14 text-center">
+        <MessageSquare className="mx-auto h-10 w-10 text-primary/40" />
+        <p className="mt-4 font-display text-2xl font-semibold">Sign in to see your messages</p>
+        <p className="mx-auto mt-2 max-w-md text-muted-foreground">
+          Enquiries you send from a listing, and replies from hosts, live here — tied to your
+          account, not to this browser.
+        </p>
+        <Button asChild className="mt-6">
+          <Link href="/login">Sign in</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const isStudentSide = active ? user.uid === active.studentId : true;
+  const counterpartyName = active
+    ? isStudentSide
+      ? active.hostName ?? 'Host'
+      : active.studentName ?? 'Student'
+    : '';
+  const myUnread = (e: Enquiry) => (user.uid === e.studentId ? e.studentUnread : e.hostUnread);
+
+  const myShare = messages.find(m => m.kind === 'system' && m.systemKind === 'phone_share' && m.senderId === user.uid);
+  const theirShare = messages.find(m => m.kind === 'system' && m.systemKind === 'phone_share' && m.senderId !== user.uid);
+
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!active || !draft.trim() || sending) return;
+    setSending(true);
+    const { error } = await sendMessage(user, active, draft);
+    setSending(false);
+    if (error) {
+      toast({ title: 'Message not sent', description: error, variant: 'destructive' });
+    } else {
+      setDraft('');
+    }
   };
 
-   const handleSelectContact = (contact: Contact) => {
-      setActiveContact(contact);
-      setContacts(prevContacts => prevContacts.map(c =>
-          c.id === contact.id ? { ...c, unreadCount: 0 } : c
-      ));
+  const handleSharePhone = async () => {
+    if (!active) return;
+    const { error } = await sharePhoneInThread(user, active);
+    if (error) {
+      toast({ title: 'Could not share', description: error, variant: 'destructive' });
+    } else {
+      toast({ title: 'Number shared', description: 'Your number is now visible inside this thread only.' });
+    }
   };
 
+  const handleStatus = async (status: 'closed' | 'open' | 'spam') => {
+    if (!active) return;
+    const { error } = await setEnquiryStatus(active, status);
+    if (error) {
+      toast({ title: 'Change refused', description: error, variant: 'destructive' });
+    }
+  };
 
   return (
-    <div className="flex h-[calc(100vh-12rem)] min-h-[500px] border border-border/50 rounded-lg shadow-lg overflow-hidden bg-card text-card-foreground">
-      {/* Contacts List */}
-      <div className="w-1/3 border-r border-border/50 bg-background flex flex-col">
-        <div className="p-4 border-b border-border/50">
-          <Input placeholder="Search contacts..." className="bg-background" />
-        </div>
+    <div className="flex h-[calc(100vh-12rem)] min-h-[500px] overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-sm">
+      {/* Thread list */}
+      <div className="flex w-1/3 flex-col border-r border-border bg-background">
         <ScrollArea className="flex-1">
-           {contacts.length === 0 && (
-             <div className="p-4 text-center text-muted-foreground text-sm">No chats yet. Start an enquiry from a property listing!</div>
-           )}
-          {contacts.map((contact) => (
-            <button
-              key={contact.id}
-              className={cn(
-                  "flex items-center w-full p-4 hover:bg-muted/50 transition-colors text-left border-b border-border/30", 
-                  activeContact?.id === contact.id ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground hover:text-primary' 
-               )}
-              onClick={() => handleSelectContact(contact)}
-            >
-              <Avatar className="h-10 w-10 mr-3 flex-shrink-0 border-2 border-border">
-                <AvatarImage src={contact.avatarUrl} alt={contact.name} data-ai-hint={contact.dataAiHint} />
-                <AvatarFallback className="bg-muted text-muted-foreground">
-                  {contact.avatarUrl ? contact.name.substring(0, 1).toUpperCase() :
-                   contact.isEnquiry ? <MessageSquare className="h-5 w-5"/> :
-                   contact.name.includes("Group") ? <Users className="h-5 w-5"/> :
-                   <User className="h-5 w-5"/>}
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex-1 overflow-hidden">
-                <h3 className={cn("font-medium text-sm truncate", activeContact?.id === contact.id ? 'text-primary' : 'text-foreground')}>{contact.name}</h3>
-                <p className="text-xs text-muted-foreground truncate">{contact.lastMessage}</p>
-              </div>
-              {contact.unreadCount && contact.unreadCount > 0 && (
-                 <Badge variant={activeContact?.id === contact.id ? "default" : "destructive"} className={cn("ml-2 h-5 w-5 p-0 flex items-center justify-center text-xs flex-shrink-0", activeContact?.id === contact.id ? 'bg-primary text-primary-foreground' : 'bg-destructive text-destructive-foreground')}>
-                  {contact.unreadCount}
-                </Badge>
-              )}
-            </button>
-          ))}
+          {enquiries.length === 0 && (
+            <div className="p-5 text-center text-sm text-muted-foreground">
+              No threads yet. Send an enquiry from any listing and it will appear here — hosts
+              see enquiries on their own listings in this same list.
+            </div>
+          )}
+          {enquiries.map(enquiry => {
+            const unread = myUnread(enquiry);
+            const mine = user.uid === enquiry.studentId;
+            return (
+              <button
+                key={enquiry.id}
+                className={cn(
+                  'flex w-full items-center border-b border-border/40 p-4 text-left transition-colors hover:bg-muted/50',
+                  active?.id === enquiry.id ? 'bg-primary/10' : '',
+                )}
+                onClick={() => setActiveId(enquiry.id)}
+              >
+                <Avatar className="mr-3 h-10 w-10 flex-shrink-0 border-2 border-border">
+                  <AvatarFallback className="bg-muted text-muted-foreground">
+                    {(mine ? enquiry.hostName : enquiry.studentName)?.substring(0, 1).toUpperCase() ?? 'S'}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  <h3 className="truncate text-sm font-medium">{enquiry.listingSnapshot.title}</h3>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {mine ? enquiry.hostName ?? 'Host' : enquiry.studentName ?? 'Student'} ·{' '}
+                    {enquiry.lastMessagePreview ?? 'Enquiry started'}
+                  </p>
+                </div>
+                {enquiry.status === 'spam' && (
+                  <Badge variant="destructive" className="ml-2 flex-shrink-0">Spam</Badge>
+                )}
+                {enquiry.status === 'closed' && (
+                  <Badge variant="secondary" className="ml-2 flex-shrink-0">Closed</Badge>
+                )}
+                {unread > 0 && (
+                  <Badge className="ml-2 flex h-5 w-5 flex-shrink-0 items-center justify-center p-0 text-xs">
+                    {unread}
+                  </Badge>
+                )}
+              </button>
+            );
+          })}
         </ScrollArea>
       </div>
 
-      {/* Chat Area */}
-      <div className="flex-1 flex flex-col bg-background"> 
-        {activeContact ? (
+      {/* Thread view */}
+      <div className="flex flex-1 flex-col bg-background">
+        {active ? (
           <>
-            <div className="flex items-center p-4 border-b border-border/50 bg-card">
-               <Avatar className="h-10 w-10 mr-3 flex-shrink-0 border-2 border-border">
-                 <AvatarImage src={activeContact.avatarUrl} alt={activeContact.name} data-ai-hint={activeContact.dataAiHint} />
-                 <AvatarFallback className="bg-muted text-muted-foreground">
-                    {activeContact.avatarUrl ? activeContact.name.substring(0,1).toUpperCase() :
-                     activeContact.isEnquiry ? <MessageSquare className="h-5 w-5"/> :
-                     activeContact.name.includes("Group") ? <Users className="h-5 w-5"/> :
-                     <User className="h-5 w-5"/>}
-                  </AvatarFallback>
-              </Avatar>
-              <div>
-                <h2 className="font-semibold text-foreground">{activeContact.name}</h2>
-                 {activeContact.isEnquiry && activeContact.propertyTitle && (
-                   <p className="text-xs text-muted-foreground">Regarding Property: {activeContact.propertyTitle}</p>
-                 )}
+            <div className="border-b border-border bg-card p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="font-semibold">
+                    <Link href={`/property/${active.listingId}`} className="hover:text-primary hover:underline">
+                      {active.listingSnapshot.title}
+                    </Link>
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    {formatINR(active.listingSnapshot.price)}/mo as listed when you enquired ·
+                    with {counterpartyName} ({isStudentSide ? 'host' : 'student'})
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {!myShare && (
+                    <Button size="sm" variant="outline" onClick={() => void handleSharePhone()}>
+                      <Phone className="mr-1.5 h-4 w-4" /> Share my number
+                    </Button>
+                  )}
+                  {active.status !== 'spam' && active.status !== 'closed' && (
+                    <Button size="sm" variant="ghost" onClick={() => void handleStatus('closed')}>
+                      Close thread
+                    </Button>
+                  )}
+                  {active.status === 'closed' && (
+                    <Button size="sm" variant="ghost" onClick={() => void handleStatus('open')}>
+                      Reopen
+                    </Button>
+                  )}
+                  {!isStudentSide && active.status !== 'spam' && (
+                    <Button size="sm" variant="ghost" className="text-muted-foreground hover:text-destructive"
+                      onClick={() => void handleStatus('spam')}>
+                      <Flag className="mr-1.5 h-4 w-4" /> Mark as spam
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <Phone className="h-3.5 w-3.5" />
+                  {theirShare
+                    ? <span className="figure font-semibold text-foreground">{theirShare.phone}</span>
+                    : 'Their number stays hidden until they share it in this thread.'}
+                </span>
+                {myShare && (
+                  <span className="flex items-center gap-1.5">
+                    <Lock className="h-3.5 w-3.5" /> You shared your number in this thread.
+                  </span>
+                )}
+                {address && (
+                  <span className="flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5" />
+                    {address.addressLine}
+                    {address.landmarkNotes && ` — ${address.landmarkNotes}`}
+                  </span>
+                )}
               </div>
             </div>
 
-            <ScrollArea className="flex-1 p-4 space-y-4 bg-background" ref={scrollAreaRef}>
-              {(messages[activeContact.id] || []).map((msg) => (
-                <div key={msg.id} className={cn('flex', msg.isOwn ? 'justify-end' : 'justify-start')}>
-                  <div className={cn(
-                      'max-w-xs lg:max-w-md p-3 rounded-xl shadow-sm text-sm break-words', 
-                       msg.isOwn
-                         ? 'bg-primary text-primary-foreground' 
-                         : 'bg-card border border-border/50 text-foreground', 
-                       msg.sender === 'System' && 'bg-muted text-muted-foreground italic text-center w-full max-w-none shadow-none border-none' 
-                    )}>
-                    {msg.sender !== 'You' && msg.sender !== 'System' && (
-                      <p className={cn("text-xs font-semibold mb-1", msg.isOwn ? 'text-primary-foreground/80' : 'text-primary')}>{msg.sender}</p> 
-                    )}
-                    <p>{msg.text}</p>
-                     {msg.sender !== 'System' && (
-                       <p className={cn(
-                           'text-xs mt-1.5 opacity-70', 
-                            msg.isOwn ? 'text-primary-foreground/70 text-right' : 'text-muted-foreground text-left'
-                          )}>
-                          {msg.time}
+            <div className="flex items-start gap-2.5 border-b border-border bg-accent/10 px-4 py-2.5 text-xs text-foreground">
+              <ShieldAlert className="mt-0.5 h-4 w-4 flex-shrink-0 text-accent-foreground" />
+              <p>
+                StudentStay never takes money. Never pay a token, advance or “booking amount”
+                to anyone from a chat — a real host will never ask for one here. Report anyone
+                who does, from the listing page.
+              </p>
+            </div>
+
+            <ScrollArea className="flex-1 space-y-4 bg-background p-4" ref={scrollAreaRef}>
+              {messages.length === 0 && (
+                <div className="p-4 text-center text-sm text-muted-foreground">No messages yet.</div>
+              )}
+              {messages.map(msg => {
+                if (msg.kind === 'system') {
+                  return (
+                    <div key={msg.id} className="py-1 text-center">
+                      <span className="inline-block rounded-full bg-muted px-3.5 py-1.5 text-xs italic text-muted-foreground">
+                        {msg.systemKind === 'phone_share' && msg.phone
+                          ? `${msg.text} ${msg.phone}`
+                          : msg.text}
+                      </span>
+                    </div>
+                  );
+                }
+                const isOwn = msg.senderId === user.uid;
+                return (
+                  <div key={msg.id} className={cn('flex', isOwn ? 'justify-end' : 'justify-start')}>
+                    <div
+                      className={cn(
+                        'max-w-xs break-words rounded-xl p-3 text-sm shadow-sm lg:max-w-md',
+                        isOwn
+                          ? 'bg-primary text-primary-foreground'
+                          : 'border border-border bg-card text-foreground',
+                      )}
+                    >
+                      <p>{msg.text}</p>
+                      {msg.createdAt && (
+                        <p className={cn('mt-1.5 text-xs opacity-70', isOwn ? 'text-right' : 'text-left')}>
+                          {msg.createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </p>
-                     )}
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
-                 {(!messages[activeContact.id] || messages[activeContact.id].length === 0) && (
-                   <div className="text-center text-muted-foreground text-sm p-4">No messages yet.</div>
-                )}
+                );
+              })}
             </ScrollArea>
 
-            <form onSubmit={handleSendMessage} className="p-4 border-t border-border/50 bg-card">
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" size="icon" type="button" className="text-muted-foreground hover:text-primary hover:bg-primary/10"><Smile className="h-5 w-5" /></Button>
-                <Button variant="ghost" size="icon" type="button" className="text-muted-foreground hover:text-primary hover:bg-primary/10"><Paperclip className="h-5 w-5" /></Button>
-                <Input
-                  value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
-                  placeholder="Type your message..."
-                  className="flex-1 bg-background"
-                  aria-label="Chat message input"
-                />
-                <Button type="submit" size="icon" aria-label="Send message" className="bg-accent text-accent-foreground hover:bg-accent/90">
-                  <Send className="h-5 w-5" />
-                </Button>
-              </div>
-            </form>
+            {active.status === 'spam' ? (
+              <p className="border-t border-border bg-card p-4 text-center text-sm text-muted-foreground">
+                This thread is marked as spam and is closed to new messages.
+              </p>
+            ) : (
+              <form onSubmit={handleSend} className="border-t border-border bg-card p-4">
+                {active.status === 'closed' && (
+                  <p className="pb-2 text-xs text-muted-foreground">
+                    This thread is closed — sending a message reopens it.
+                  </p>
+                )}
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={draft}
+                    onChange={e => setDraft(e.target.value)}
+                    placeholder="Type your message…"
+                    className="flex-1 bg-background"
+                    aria-label="Chat message input"
+                    maxLength={2000}
+                  />
+                  <Button type="submit" size="icon" aria-label="Send message" disabled={sending || !draft.trim()}
+                    className="bg-accent text-accent-foreground hover:bg-accent/90">
+                    <Send className="h-5 w-5" />
+                  </Button>
+                </div>
+              </form>
+            )}
           </>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground text-center p-4">
-             <MessageSquare className="h-16 w-16 mb-4 text-primary/30" /> 
-            <p className="font-semibold text-lg text-foreground">Select a chat</p>
-            <p className="text-sm">Choose a contact or start an enquiry from a property listing.</p>
+          <div className="flex flex-1 flex-col items-center justify-center p-4 text-center text-muted-foreground">
+            <MessageSquare className="mb-4 h-16 w-16 text-primary/30" />
+            <p className="text-lg font-semibold text-foreground">Select a thread</p>
+            <p className="text-sm">Choose a conversation, or start an enquiry from a listing.</p>
           </div>
         )}
       </div>
