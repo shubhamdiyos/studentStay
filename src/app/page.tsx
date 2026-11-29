@@ -37,6 +37,7 @@ import {
   type RankedProperty,
 } from '@/lib/ranking';
 import { performAiSearch } from '@/app/actions';
+import { auth } from '@/lib/firebase/config';
 import { formatINR, toCardData } from '@/lib/property-utils';
 
 /** The default student profile behind "Recommended for you": a mid-range
@@ -148,7 +149,15 @@ export default function HomePage() {
   const runSearch = async (query: string) => {
     setIsSearching(true);
     try {
-      const response = await performAiSearch({ query });
+      // Pass the ID token when signed in so the gateway budgets this
+      // caller per-user rather than per-IP; anonymous is fine too.
+      let idToken: string | undefined;
+      try {
+        idToken = (await auth?.currentUser?.getIdToken()) ?? undefined;
+      } catch {
+        idToken = undefined;
+      }
+      const response = await performAiSearch({ query, idToken });
       const byId = new Map(properties.map(p => [p.id, p]));
       const ranked: RankedProperty[] = response.results
         .filter(r => byId.has(r.id))
