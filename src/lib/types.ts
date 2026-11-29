@@ -54,6 +54,10 @@ export interface Property {
   bedsAvailable?: number;
   moveInFrom?: string; // ISO date (yyyy-mm-dd) or 'Immediate'
   verified: boolean; // physically verified by the StudentStay team
+  /** When the physical verification happened (ISO date). Set by the
+   *  admin verify action on live listings; carried by the seed
+   *  dataset for verified listings. Absent when never verified. */
+  verifiedAt?: string;
   rating: number; // mean resident rating, 0..5
   reviewsCount: number;
   /** Geography (Phase 4): the hub this listing belongs to and its

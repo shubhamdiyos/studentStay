@@ -77,7 +77,7 @@ export const mockProperties: Property[] = [
     photos: [U[0], U[6]], amenities: ['wifi', 'kitchen', 'ac', 'laundry', 'parking', 'balcony', 'fridge', 'tv'],
     price: 15000, location: { address: 'Alpha II, Greater Noida', lat: 28.4701, lng: 77.4998 },
     type: 'Apartment', occupancy: 4, gender: 'Co-ed', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.5, reviewsCount: 38,
+    verified: true, verifiedAt: '2026-08-14', rating: 4.5, reviewsCount: 38,
     host: { name: 'Meera Kapoor', role: 'Flat owner', since: 2022 },
     reviews: [
       { author: 'Ananya S.', program: 'B.Tech CSE', rating: 5, date: '2026-08', text: 'Quiet floor, fast Wi-Fi and the owner actually responds. Our whole group renewed for second year.' },
@@ -90,7 +90,7 @@ export const mockProperties: Property[] = [
     photos: [U[1]], amenities: [...PG_PLUS, 'cctv', 'tv'],
     price: 8000, location: { address: 'Knowledge Park III, Greater Noida', lat: 28.4655, lng: 77.5001 },
     type: 'Hostel', occupancy: 3, gender: 'Boys', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.2, reviewsCount: 87,
+    verified: true, verifiedAt: '2026-09-02', rating: 4.2, reviewsCount: 87,
     host: { name: 'Rakesh Sharma', role: 'Hostel warden', since: 2020 },
     reviews: [
       { author: 'Aditya R.', program: 'B.Tech ECE', rating: 4, date: '2026-09', text: 'Food is better than most PGs nearby. Triple sharing feels fine because the rooms are large.' },
@@ -103,7 +103,7 @@ export const mockProperties: Property[] = [
     photos: [U[2]], amenities: [...PG_BASE, 'fridge'],
     price: 6500, location: { address: 'Omega I, Greater Noida', lat: 28.4689, lng: 77.4953 },
     type: 'PG', occupancy: 2, gender: 'Girls', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.3, reviewsCount: 64,
+    verified: true, verifiedAt: '2026-09-19', rating: 4.3, reviewsCount: 64,
     host: { name: 'Sunita Devi', role: 'PG owner', since: 2021 },
   }),
   seed({
@@ -112,7 +112,7 @@ export const mockProperties: Property[] = [
     photos: [U[3]], amenities: ['wifi', 'kitchen', 'attached bathroom', 'power backup', 'parking', 'fridge', 'ac'],
     price: 12000, location: { address: 'Gamma II, Greater Noida', lat: 28.472, lng: 77.49 },
     type: 'Apartment', occupancy: 1, gender: 'Co-ed', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.6, reviewsCount: 29,
+    verified: true, verifiedAt: '2026-10-05', rating: 4.6, reviewsCount: 29,
     host: { name: 'Farhan Ali', role: 'Flat owner', since: 2023 },
     reviews: [
       { author: 'Ishita G.', program: 'M.Des', rating: 5, date: '2026-07', text: 'Exactly what a final-year student needs — nobody disturbs you, and the kitchenette is genuinely usable.' },
@@ -133,7 +133,7 @@ export const mockProperties: Property[] = [
     photos: [U[5], U[1]], amenities: [...PG_PLUS, 'gym', 'tv'],
     price: 12500, location: { address: 'Alpha I, Greater Noida', lat: 28.4667, lng: 77.4921 },
     type: 'PG', occupancy: 2, gender: 'Boys', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.7, reviewsCount: 112,
+    verified: true, verifiedAt: '2026-10-21', rating: 4.7, reviewsCount: 112,
     host: { name: 'Vikram Sethi', role: 'PG owner', since: 2020 },
     reviews: [
       { author: 'Arjun N.', program: 'B.Tech CSE', rating: 5, date: '2026-10', text: 'The study lounge during placement season is a lifesaver. Worth every rupee over the cheaper PGs.' },
@@ -155,7 +155,7 @@ export const mockProperties: Property[] = [
     photos: [U[7]], amenities: [...PG_BASE, 'balcony', 'housekeeping'],
     price: 9500, location: { address: 'Swarn Nagri, Greater Noida', lat: 28.4588, lng: 77.502 },
     type: 'PG', occupancy: 2, gender: 'Girls', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.4, reviewsCount: 53,
+    verified: true, verifiedAt: '2026-11-03', rating: 4.4, reviewsCount: 53,
     host: { name: 'Kavita Rani', role: 'PG owner', since: 2019 },
   }),
   seed({
@@ -164,7 +164,7 @@ export const mockProperties: Property[] = [
     photos: [U[8]], amenities: ['wifi', 'kitchen', 'laundry', 'parking', 'balcony', 'tv', 'fridge'],
     price: 25000, location: { address: 'Chi IV, Greater Noida', lat: 28.455, lng: 77.51 },
     type: 'House', occupancy: 6, gender: 'Co-ed', furnishing: 'Semi Furnished',
-    verified: true, rating: 4.5, reviewsCount: 19,
+    verified: true, verifiedAt: '2026-11-16', rating: 4.5, reviewsCount: 19,
     host: { name: 'Col. R. S. Bisht (Retd.)', role: 'House owner', since: 2018 },
   }),
   seed({
@@ -173,7 +173,7 @@ export const mockProperties: Property[] = [
     photos: [U[9]], amenities: ['wifi', 'study desk', 'ac', 'attached bathroom', 'housekeeping', 'fridge'],
     price: 9000, location: { address: 'Delta I, Greater Noida', lat: 28.478, lng: 77.495 },
     type: 'Room', occupancy: 1, gender: 'Co-ed', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.6, reviewsCount: 41,
+    verified: true, verifiedAt: '2026-08-14', rating: 4.6, reviewsCount: 41,
     host: { name: 'Nandini Rao', role: 'House owner', since: 2022 },
     reviews: [
       { author: 'Sara T.', program: 'BDS', rating: 5, date: '2026-08', text: 'Spotless, quiet and the attached bath makes mornings before 8 am lectures painless.' },
@@ -185,7 +185,7 @@ export const mockProperties: Property[] = [
     photos: [U[10]], amenities: ['wifi', 'kitchen', 'ac', 'laundry', 'parking', 'gym', 'tv', 'fridge', 'balcony'],
     price: 18000, location: { address: 'Sector 150, Noida', lat: 28.499, lng: 77.43 },
     type: 'Apartment', occupancy: 4, gender: 'Co-ed', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.4, reviewsCount: 26,
+    verified: true, verifiedAt: '2026-09-02', rating: 4.4, reviewsCount: 26,
     host: { name: 'Rajat Malhotra', role: 'Flat owner', since: 2023 },
   }),
   seed({
@@ -194,7 +194,7 @@ export const mockProperties: Property[] = [
     photos: [U[11]], amenities: [...PG_PLUS, 'ac', 'tv'],
     price: 11000, location: { address: 'Knowledge Park II, Greater Noida', lat: 28.47, lng: 77.49 },
     type: 'PG', occupancy: 2, gender: 'Boys', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.5, reviewsCount: 78,
+    verified: true, verifiedAt: '2026-09-19', rating: 4.5, reviewsCount: 78,
     host: { name: 'Sanjay Gupta', role: 'PG owner', since: 2019 },
   }),
   seed({
@@ -203,7 +203,7 @@ export const mockProperties: Property[] = [
     photos: [U[2], U[7]], amenities: [...PG_BASE, 'housekeeping', 'study desk'],
     price: 7000, location: { address: 'Gamma I, Greater Noida', lat: 28.469, lng: 77.478 },
     type: 'PG', occupancy: 3, gender: 'Girls', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.6, reviewsCount: 95,
+    verified: true, verifiedAt: '2026-10-05', rating: 4.6, reviewsCount: 95,
     host: { name: 'Annapurna Devi', role: 'PG owner', since: 2017 },
     reviews: [
       { author: 'Shreya K.', program: 'B.Pharm', rating: 5, date: '2026-09', text: 'Feels like a hostel run by family. The midnight study room is why most of us stay.' },
@@ -225,7 +225,7 @@ export const mockProperties: Property[] = [
     photos: [U[5], U[10]], amenities: [...PG_PLUS, 'ac', 'gym', 'tv', 'parking'],
     price: 16000, location: { address: 'Omega II, Greater Noida', lat: 28.465, lng: 77.505 },
     type: 'Hostel', occupancy: 1, gender: 'Co-ed', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.8, reviewsCount: 121,
+    verified: true, verifiedAt: '2026-10-21', rating: 4.8, reviewsCount: 121,
     host: { name: 'Ivy League Hospitality', role: 'Residency operator', since: 2020 },
     reviews: [
       { author: 'Kabir A.', program: 'MBA', rating: 5, date: '2026-10', text: 'Closest thing to a hotel that student budgets allow. Shuttle timing is reliable.' },
@@ -247,7 +247,7 @@ export const mockProperties: Property[] = [
     photos: [U[7], U[2]], amenities: ['wifi', 'food', 'attached bathroom', 'laundry', 'cctv', 'study desk', 'fridge'],
     price: 10500, location: { address: 'Delta II, Greater Noida', lat: 28.4805, lng: 77.488 },
     type: 'PG', occupancy: 1, gender: 'Girls', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.7, reviewsCount: 36,
+    verified: true, verifiedAt: '2026-11-03', rating: 4.7, reviewsCount: 36,
     host: { name: 'Grace Mathew', role: 'Residency owner', since: 2021 },
     reviews: [
       { author: 'Anjali P.', program: 'B.Sc Nursing', rating: 5, date: '2026-06', text: 'Fourteen rooms means everyone knows everyone. It feels safe in a way big hostels do not.' },
@@ -259,7 +259,7 @@ export const mockProperties: Property[] = [
     photos: [U[3], U[0]], amenities: ['wifi', 'ac', 'kitchen', 'fridge', 'tv', 'power backup'],
     price: 13500, location: { address: 'Pari Chowk, Greater Noida', lat: 28.4615, lng: 77.501 },
     type: 'Apartment', occupancy: 1, gender: 'Co-ed', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.3, reviewsCount: 22,
+    verified: true, verifiedAt: '2026-11-16', rating: 4.3, reviewsCount: 22,
     host: { name: 'Imran Sheikh', role: 'Flat owner', since: 2022 },
   }),
   seed({
@@ -268,7 +268,7 @@ export const mockProperties: Property[] = [
     photos: [U[1]], amenities: ['wifi', 'food', 'study desk', 'cctv', 'power backup', 'laundry', 'fridge'],
     price: 7500, location: { address: 'Knowledge Park II, Greater Noida', lat: 28.4712, lng: 77.4878 },
     type: 'Hostel', occupancy: 2, gender: 'Boys', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.5, reviewsCount: 69,
+    verified: true, verifiedAt: '2026-08-14', rating: 4.5, reviewsCount: 69,
     host: { name: 'Prof. K. L. Verma', role: 'Hostel warden', since: 2018 },
   }),
   seed({
@@ -286,7 +286,7 @@ export const mockProperties: Property[] = [
     photos: [U[5], U[3]], amenities: ['wifi', 'ac', 'gym', 'laundry', 'housekeeping', 'tv', 'fridge', 'study desk'],
     price: 14000, location: { address: 'Knowledge Park III, Greater Noida', lat: 28.4745, lng: 77.497 },
     type: 'Hostel', occupancy: 1, gender: 'Co-ed', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.6, reviewsCount: 58,
+    verified: true, verifiedAt: '2026-09-02', rating: 4.6, reviewsCount: 58,
     host: { name: 'Quantum Living LLP', role: 'Co-living operator', since: 2022 },
   }),
   seed({
@@ -304,7 +304,7 @@ export const mockProperties: Property[] = [
     photos: [U[2], U[1]], amenities: [...PG_PLUS, 'cctv', 'tv'],
     price: 6800, location: { address: 'Alpha II, Greater Noida', lat: 28.4695, lng: 77.5015 },
     type: 'Hostel', occupancy: 4, gender: 'Girls', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.1, reviewsCount: 103,
+    verified: true, verifiedAt: '2026-09-19', rating: 4.1, reviewsCount: 103,
     host: { name: 'Lotus Education Trust', role: 'Hostel operator', since: 2017 },
   }),
   seed({
@@ -313,7 +313,7 @@ export const mockProperties: Property[] = [
     photos: [U[6], U[9]], amenities: ['wifi', 'kitchen', 'study desk', 'fridge', 'balcony', 'power backup'],
     price: 11500, location: { address: 'Jagat Farm, Greater Noida', lat: 28.489, lng: 77.512 },
     type: 'Apartment', occupancy: 2, gender: 'Co-ed', furnishing: 'Semi Furnished',
-    verified: true, rating: 4.7, reviewsCount: 17,
+    verified: true, verifiedAt: '2026-10-05', rating: 4.7, reviewsCount: 17,
     host: { name: 'S. Krishnan', role: 'Flat owner', since: 2019 },
     reviews: [
       { author: 'Meera J.', program: 'PhD Scholar', rating: 5, date: '2026-05', text: 'As a research scholar I needed quiet more than amenities. This is the quietest flat near campus.' },
@@ -334,7 +334,7 @@ export const mockProperties: Property[] = [
     photos: [U[7], U[10]], amenities: ['wifi', 'food', 'ac', 'laundry', 'housekeeping', 'cctv', 'balcony', 'fridge'],
     price: 11800, location: { address: 'Alpha I, Greater Noida', lat: 28.4655, lng: 77.4945 },
     type: 'PG', occupancy: 2, gender: 'Girls', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.8, reviewsCount: 44,
+    verified: true, verifiedAt: '2026-10-21', rating: 4.8, reviewsCount: 44,
     host: { name: 'Serena D’Souza', role: 'PG owner', since: 2021 },
     reviews: [
       { author: 'Kavya R.', program: 'B.Des', rating: 5, date: '2026-09', text: 'Beautiful, calm and well run. The waitlist exists for a reason.' },
@@ -355,7 +355,7 @@ export const mockProperties: Property[] = [
     photos: [U[2]], amenities: [...PG_BASE, 'housekeeping', 'balcony'],
     price: 7500, location: { address: 'Beta II, Greater Noida', lat: 28.459, lng: 77.486 },
     type: 'PG', occupancy: 2, gender: 'Girls', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.3, reviewsCount: 48,
+    verified: true, verifiedAt: '2026-11-03', rating: 4.3, reviewsCount: 48,
     host: { name: 'Kamla Devi', role: 'PG owner', since: 2018 },
   }),
   seed({
@@ -364,7 +364,7 @@ export const mockProperties: Property[] = [
     photos: [U[11]], amenities: ['wifi', 'food', 'study desk', 'power backup', 'cctv', 'laundry', 'fridge'],
     price: 8200, location: { address: 'Knowledge Park III, Greater Noida', lat: 28.4738, lng: 77.4985 },
     type: 'PG', occupancy: 2, gender: 'Boys', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.4, reviewsCount: 37,
+    verified: true, verifiedAt: '2026-11-16', rating: 4.4, reviewsCount: 37,
     host: { name: 'Naveen Tyagi', role: 'PG owner', since: 2020 },
   }),
   seed({
@@ -373,7 +373,7 @@ export const mockProperties: Property[] = [
     photos: [U[9], U[8]], amenities: ['wifi', 'kitchen', 'study desk', 'fridge', 'balcony'],
     price: 6800, location: { address: 'Gamma I, Greater Noida', lat: 28.4678, lng: 77.4765 },
     type: 'Room', occupancy: 1, gender: 'Girls', furnishing: 'Semi Furnished',
-    verified: true, rating: 4.5, reviewsCount: 15,
+    verified: true, verifiedAt: '2026-08-14', rating: 4.5, reviewsCount: 15,
     host: { name: 'Mrs. E. Thomas', role: 'House owner', since: 2017 },
   }),
   seed({
@@ -382,7 +382,7 @@ export const mockProperties: Property[] = [
     photos: [U[5]], amenities: ['wifi', 'food', 'ac', 'housekeeping', 'laundry', 'gym', 'tv', 'fridge', 'cctv'],
     price: 13000, location: { address: 'Alpha II, Greater Noida', lat: 28.4718, lng: 77.5025 },
     type: 'Hostel', occupancy: 2, gender: 'Co-ed', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.5, reviewsCount: 66,
+    verified: true, verifiedAt: '2026-09-02', rating: 4.5, reviewsCount: 66,
     host: { name: 'Urban Hive Stays', role: 'Co-living operator', since: 2021 },
   }),
   seed({
@@ -409,7 +409,7 @@ export const mockProperties: Property[] = [
     photos: [U[4], U[9]], amenities: ['wifi', 'study desk', 'fridge', 'power backup'],
     price: 7200, location: { address: 'Delta II, Greater Noida', lat: 28.4818, lng: 77.4905 },
     type: 'Room', occupancy: 1, gender: 'Co-ed', furnishing: 'Semi Furnished',
-    verified: true, rating: 4.6, reviewsCount: 13,
+    verified: true, verifiedAt: '2026-09-19', rating: 4.6, reviewsCount: 13,
     host: { name: 'Farida Khan', role: 'House owner', since: 2020 },
     reviews: [
       { author: 'Nikhil B.', program: 'M.Tech', rating: 5, date: '2026-08', text: 'Top floor, no through-traffic, and the family downstairs is respectful of study hours.' },
@@ -421,7 +421,7 @@ export const mockProperties: Property[] = [
     photos: [U[10], U[5]], amenities: ['wifi', 'food', 'ac', 'attached bathroom', 'housekeeping', 'laundry', 'gym', 'fridge', 'cctv'],
     price: 17500, location: { address: 'Knowledge Park II, Greater Noida', lat: 28.4688, lng: 77.4915 },
     type: 'Apartment', occupancy: 1, gender: 'Co-ed', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.7, reviewsCount: 49,
+    verified: true, verifiedAt: '2026-10-05', rating: 4.7, reviewsCount: 49,
     host: { name: 'Springfield Living', role: 'Suites operator', since: 2022 },
   }),
   seed({
@@ -430,7 +430,7 @@ export const mockProperties: Property[] = [
     photos: [U[2]], amenities: [...PG_PLUS, 'cctv'],
     price: 7200, location: { address: 'Pari Chowk, Greater Noida', lat: 28.463, lng: 77.5035 },
     type: 'Hostel', occupancy: 3, gender: 'Girls', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.2, reviewsCount: 88,
+    verified: true, verifiedAt: '2026-10-21', rating: 4.2, reviewsCount: 88,
     host: { name: 'Ganga Charitable Trust', role: 'Hostel operator', since: 2016 },
   }),
   seed({
@@ -448,7 +448,7 @@ export const mockProperties: Property[] = [
     photos: [U[5], U[7]], amenities: [...PG_PLUS, 'tv', 'balcony'],
     price: 9800, location: { address: 'Gamma II, Greater Noida', lat: 28.4705, lng: 77.4875 },
     type: 'PG', occupancy: 2, gender: 'Co-ed', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.4, reviewsCount: 57,
+    verified: true, verifiedAt: '2026-11-03', rating: 4.4, reviewsCount: 57,
     host: { name: 'Harmony Homes', role: 'PG operator', since: 2020 },
   }),
   seed({
@@ -466,7 +466,7 @@ export const mockProperties: Property[] = [
     photos: [U[1], U[11]], amenities: ['wifi', 'food', 'laundry', 'cctv', 'power backup', 'tv', 'fridge', 'parking'],
     price: 8400, location: { address: 'Knowledge Park I, Greater Noida', lat: 28.4775, lng: 77.4872 },
     type: 'PG', occupancy: 3, gender: 'Boys', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.3, reviewsCount: 96,
+    verified: true, verifiedAt: '2026-11-16', rating: 4.3, reviewsCount: 96,
     host: { name: 'Northgate Living', role: 'Residency operator', since: 2018 },
   }),
   seed({
@@ -475,7 +475,7 @@ export const mockProperties: Property[] = [
     photos: [U[7]], amenities: [...PG_BASE, 'housekeeping', 'balcony', 'fridge'],
     price: 8800, location: { address: 'Delta I, Greater Noida', lat: 28.4765, lng: 77.4932 },
     type: 'PG', occupancy: 2, gender: 'Girls', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.5, reviewsCount: 43,
+    verified: true, verifiedAt: '2026-08-14', rating: 4.5, reviewsCount: 43,
     host: { name: 'Jasmine Kaur', role: 'PG owner', since: 2020 },
   }),
   seed({
@@ -493,7 +493,7 @@ export const mockProperties: Property[] = [
     photos: [U[8]], amenities: ['wifi', 'kitchen', 'laundry', 'parking', 'balcony', 'fridge', 'tv'],
     price: 21000, location: { address: 'Chi IV, Greater Noida', lat: 28.4538, lng: 77.5125 },
     type: 'House', occupancy: 6, gender: 'Co-ed', furnishing: 'Semi Furnished',
-    verified: true, rating: 4.6, reviewsCount: 14,
+    verified: true, verifiedAt: '2026-09-02', rating: 4.6, reviewsCount: 14,
     host: { name: 'Indu Malhotra', role: 'House owner', since: 2016 },
   }),
   seed({
@@ -511,7 +511,7 @@ export const mockProperties: Property[] = [
     photos: [U[9], U[7]], amenities: ['wifi', 'kitchen', 'study desk', 'attached bathroom', 'fridge', 'balcony'],
     price: 11000, location: { address: 'Delta II, Greater Noida', lat: 28.4828, lng: 77.4862 },
     type: 'Room', occupancy: 1, gender: 'Girls', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.8, reviewsCount: 16,
+    verified: true, verifiedAt: '2026-09-19', rating: 4.8, reviewsCount: 16,
     host: { name: 'Ritu Malhotra', role: 'House owner', since: 2021 },
     reviews: [
       { author: 'Farah N.', program: 'PhD Scholar', rating: 5, date: '2026-07', text: 'The whiteboard study alone sold it. Two of us finished our thesis chapters here.' },
@@ -523,7 +523,7 @@ export const mockProperties: Property[] = [
     photos: [U[3], U[10]], amenities: ['wifi', 'ac', 'kitchen', 'attached bathroom', 'fridge', 'tv', 'power backup'],
     price: 15500, location: { address: 'Knowledge Park I, Greater Noida', lat: 28.4741, lng: 77.4838 },
     type: 'Apartment', occupancy: 1, gender: 'Co-ed', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.6, reviewsCount: 24,
+    verified: true, verifiedAt: '2026-10-05', rating: 4.6, reviewsCount: 24,
     host: { name: 'Campus Edge LLP', role: 'Flat operator', since: 2022 },
   }),
   seed({
@@ -541,7 +541,7 @@ export const mockProperties: Property[] = [
     photos: [U[7], U[4]], amenities: ['wifi', 'kitchen', 'laundry', 'fridge', 'balcony', 'cctv'],
     price: 7800, location: { address: 'Gamma I, Greater Noida', lat: 28.4662, lng: 77.4795 },
     type: 'Room', occupancy: 2, gender: 'Girls', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.4, reviewsCount: 27,
+    verified: true, verifiedAt: '2026-10-21', rating: 4.4, reviewsCount: 27,
     host: { name: 'Amber Qureshi', role: 'House owner', since: 2020 },
   }),
   seed({
@@ -550,7 +550,7 @@ export const mockProperties: Property[] = [
     photos: [U[10], U[0]], amenities: ['wifi', 'kitchen', 'ac', 'gym', 'parking', 'balcony', 'fridge', 'tv', 'laundry'],
     price: 24000, location: { address: 'Sector 150, Noida', lat: 28.4975, lng: 77.4325 },
     type: 'Apartment', occupancy: 6, gender: 'Co-ed', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.3, reviewsCount: 21,
+    verified: true, verifiedAt: '2026-11-03', rating: 4.3, reviewsCount: 21,
     host: { name: 'Skyline Estates', role: 'Flat operator', since: 2021 },
   }),
   seed({
@@ -559,7 +559,7 @@ export const mockProperties: Property[] = [
     photos: [U[2], U[7]], amenities: [...PG_BASE, 'housekeeping'],
     price: 8200, location: { address: 'Alpha II, Greater Noida', lat: 28.4682, lng: 77.4982 },
     type: 'PG', occupancy: 3, gender: 'Girls', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.2, reviewsCount: 61,
+    verified: true, verifiedAt: '2026-11-16', rating: 4.2, reviewsCount: 61,
     host: { name: 'Shakuntala Devi', role: 'PG owner', since: 2017 },
   }),
   seed({
@@ -586,7 +586,7 @@ export const mockProperties: Property[] = [
     photos: [U[5], U[2]], amenities: ['wifi', 'food', 'ac', 'housekeeping', 'laundry', 'cctv', 'study desk', 'fridge', 'gym'],
     price: 12500, location: { address: 'Knowledge Park II, Greater Noida', lat: 28.4728, lng: 77.4885 },
     type: 'PG', occupancy: 2, gender: 'Girls', furnishing: 'Fully Furnished',
-    verified: true, rating: 4.7, reviewsCount: 33,
+    verified: true, verifiedAt: '2026-08-14', rating: 4.7, reviewsCount: 33,
     host: { name: 'Nova Nest Living', role: 'Residency operator', since: 2024 },
     reviews: [
       { author: 'Tanvi S.', program: 'B.Tech AI', rating: 5, date: '2026-10', text: 'Study pods on every floor mean you always find a quiet seat. Meal booking app actually works.' },
@@ -598,7 +598,7 @@ export const mockProperties: Property[] = [
     photos: [U[8], U[9]], amenities: ['wifi', 'kitchen', 'study desk', 'fridge', 'balcony', 'hot water'],
     price: 8500, location: { address: 'Delta I, Greater Noida', lat: 28.4798, lng: 77.4928 },
     type: 'Room', occupancy: 1, gender: 'Co-ed', furnishing: 'Semi Furnished',
-    verified: true, rating: 4.9, reviewsCount: 8,
+    verified: true, verifiedAt: '2026-09-02', rating: 4.9, reviewsCount: 8,
     host: { name: 'Prof. A. K. Srivastava', role: 'House owner', since: 2015 },
     reviews: [
       { author: 'Vivek D.', program: 'M.Sc Physics', rating: 5, date: '2026-04', text: 'Two rooms, one library, endless tea and advice. The best decision of my masters.' },

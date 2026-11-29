@@ -75,6 +75,8 @@ export interface ListingDoc {
   ratingCount: number;
   ratingSum?: number;
   verified: boolean;
+  /** Firestore Timestamp or ISO string, normalised by the mapper. */
+  verifiedAt?: string | { toDate: () => Date } | null;
   reportCount?: number;
   rejectionReason?: string;
 }
@@ -111,6 +113,12 @@ export function listingDocToProperty(id: string, d: ListingDoc): Property {
     bedsAvailable: d.bedsAvailable,
     moveInFrom: d.moveInFrom,
     verified: d.verified ?? false,
+    verifiedAt:
+      typeof d.verifiedAt === 'string'
+        ? d.verifiedAt
+        : d.verifiedAt && typeof d.verifiedAt === 'object'
+          ? d.verifiedAt.toDate().toISOString()
+          : undefined,
     rating: d.ratingAvg ?? 0,
     reviewsCount: d.ratingCount ?? 0,
     reviews: [],
