@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
-import { UserPlus, Mail, Lock, Loader2 } from 'lucide-react';
+import { Mail, Lock, Loader2 } from 'lucide-react';
 import Link from "next/link";
 import { signUpWithEmail, signInWithGoogle } from "@/lib/firebase/auth";
 import { isFirebaseConfigured } from "@/lib/firebase/config";
@@ -100,15 +100,12 @@ export default function SignupForm() {
   return (
     <Card className="sheet w-full">
       <CardHeader className="text-center pt-8 pb-4">
-        <div className="inline-flex mx-auto mb-4 p-3 bg-primary rounded-lg">
-            <UserPlus className="h-8 w-8 text-primary-foreground" />
-        </div>
         <CardTitle className="font-display text-3xl font-semibold text-foreground">
            Create your account
          </CardTitle>
         <CardDescription className="text-muted-foreground text-sm">Join StudentStay to find your perfect accommodation.</CardDescription>
         {!isFirebaseConfigured && (
-          <p className="mx-auto mt-3 max-w-xs rounded-md border border-dashed border-border bg-background px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+          <p className="mx-auto mt-3 max-w-xs border-t border-dashed border-border pt-3 text-xs leading-relaxed text-muted-foreground">
             <span className="font-semibold text-foreground">Demo mode.</span>{" "}
             No Firebase project is configured, so accounts are stored only in this browser.
           </p>

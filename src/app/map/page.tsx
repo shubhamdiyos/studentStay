@@ -37,6 +37,7 @@ export default function MapPage() {
 
       {/* Map-split: the results on the left, the map panel sticky on
           the right — the pattern the benchmark products use. */}
+      <h2 className="sr-only">All stays, nearest first</h2>
       <div className="mt-9 lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
         <div>
           {loading ? (

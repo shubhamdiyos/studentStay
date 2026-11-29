@@ -152,5 +152,5 @@ export function hubForArea(area: string | undefined | null): Hub {
 
 /** Region label for UI chrome — always from data, e.g. "Greater Noida, India". */
 export function hubRegionLabel(hub: Hub): string {
-  return `${hub.city}, ${hub.country}`;
+  return `${hub.city},\u00A0${hub.country}`;
 }

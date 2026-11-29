@@ -163,7 +163,7 @@
    * appear here — emphasis comes from size and weight. */
   .display-hero {
     @apply font-display font-semibold text-foreground;
-    font-size: clamp(2.6rem, 6vw, 4.6rem);
+    font-size: clamp(2.5rem, 5.2vw, 4rem);
     line-height: 1.02;
     letter-spacing: -0.03em;
     text-wrap: balance;
@@ -177,13 +177,15 @@
   }
   .section-lede {
     @apply text-base sm:text-lg text-muted-foreground leading-relaxed;
-    max-width: 65ch;
+    /* 56ch in this face renders ~73 characters — inside the 65–75
+       character measure the craft floor asks for. */
+    max-width: 56ch;
   }
   /* Lede and supporting copy on pine bands. */
   .lede-on-pine {
     @apply leading-relaxed;
     color: hsl(var(--primary-foreground) / 0.82);
-    max-width: 62ch;
+    max-width: 54ch;
   }
 
   /* Page head for Operate surfaces (dashboard, host, admin, chat):

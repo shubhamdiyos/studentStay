@@ -104,6 +104,7 @@ export default function RoommatesPage() {
 
       {/* The quiz */}
       <section aria-label="Your preferences" className="mt-9 sheet p-5 sm:p-7">
+        <h2 className="sr-only">Your preferences</h2>
         <div className="grid gap-x-10 gap-y-6 md:grid-cols-2">
           <div>
             <div className="flex items-baseline justify-between">
@@ -186,13 +187,13 @@ export default function RoommatesPage() {
                 </div>
                 <div className={cn('figure rounded-lg px-3 py-2 text-center', scoreTone(score))}>
                   <span className="block text-2xl font-semibold leading-none">{score}</span>
-                  <span className="mt-1 block text-[10px] font-medium uppercase tracking-wide opacity-80">
+                  <span className="mt-1 block text-[11px] font-medium uppercase tracking-wide">
                     match
                   </span>
                 </div>
               </div>
 
-              <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{profile.bio}</p>
+              <p className="mt-4 max-w-[65ch] text-sm leading-relaxed text-muted-foreground">{profile.bio}</p>
 
               <dl className="mt-5 space-y-2.5 border-t border-dashed border-border pt-4">
                 {factors.map(f => (
@@ -216,7 +217,7 @@ export default function RoommatesPage() {
             </article>
           ))}
         </div>
-        <p className="mt-8 max-w-2xl text-sm text-muted-foreground">
+        <p className="mt-8 max-w-[65ch] text-sm text-muted-foreground">
           How the score is built: budget agreement counts 20%, sleep and study
           habits 18% each, cleanliness 16%, food and guests 14% each. The full
           formula — and why it is a rule, not a black box — is in the project

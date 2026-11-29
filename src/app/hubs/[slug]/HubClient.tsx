@@ -40,16 +40,16 @@ export default function HubClient({ slug }: { slug: string }) {
           place chapter of the same noticeboard. */}
       <section className="bg-primary text-primary-foreground">
         <div className="container mx-auto px-4 py-12 md:py-16">
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-primary-foreground/70">
-            {hubRegionLabel(hub)} · {hub.timezone}
-          </p>
-          <h1 className="display-hero mt-3 max-w-3xl text-primary-foreground">
+          <h1 className="display-hero max-w-3xl text-primary-foreground">
             Student stays near {hub.name}
           </h1>
           <p className="lede-on-pine mt-4">
             {listings.length > 0
               ? `${listings.length} ${listings.length === 1 ? 'stay' : 'stays'} listed around ${hub.name}${minPrice !== null ? `, from ${formatHubMoney(minPrice, hub.slug)}/month` : ''}. Distances are measured from the hub centre; prices are shown in ${hub.currency}.`
               : `Listings near ${hub.name} are opening soon. Join the waitlist and we will tell you the moment the first verified stays go live — we never invent listings to fill a page.`}
+          </p>
+          <p className="mt-4 text-xs font-medium text-primary-foreground/80">
+            {hubRegionLabel(hub)} · {hub.timezone}
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
             {hub.nearbyAreas.slice(0, 8).map(area => (
@@ -72,6 +72,9 @@ export default function HubClient({ slug }: { slug: string }) {
       </section>
 
       <div className="container mx-auto px-4 py-10 md:py-14">
+      <h2 className="sr-only">
+        {listings.length > 0 ? `All stays near ${hub.name}` : `Join the ${hub.name} waitlist`}
+      </h2>
       <div>
         {loading ? (
           <p className="text-muted-foreground">Loading stays…</p>

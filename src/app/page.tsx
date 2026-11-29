@@ -258,7 +258,7 @@ export default function HomePage() {
                 </button>
               ))}
             </div>
-            <p className="mt-3 text-center text-xs text-primary-foreground/70">
+            <p className="mt-3 text-center text-xs text-primary-foreground/80">
               {hubRegionLabel(hub)} · prices in {hub.currency} ·{' '}
               <Link href={`/hubs/${hub.slug}`} className="font-medium text-primary-foreground underline-offset-2 hover:underline">
                 Open the {hub.name} hub page
@@ -274,7 +274,7 @@ export default function HomePage() {
               samples={searchSamples}
             />
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium uppercase tracking-[0.08em] text-primary-foreground/65">
+              <span className="text-xs font-medium uppercase tracking-[0.08em] text-primary-foreground/80">
                 Popular
               </span>
               {PRESETS.map(preset => (
@@ -303,20 +303,20 @@ export default function HomePage() {
           {/* The board's vital figures, as a ledger row. */}
           <div className="mx-auto mt-11 max-w-3xl border-t border-dashed border-primary-foreground/25 pt-5">
             {loading ? (
-              <p className="figure text-center text-sm text-primary-foreground/75">Loading the board…</p>
+              <p className="figure text-center text-sm text-primary-foreground/85">Loading the board…</p>
             ) : (
               <dl className="flex flex-wrap items-baseline justify-center gap-x-10 gap-y-3 text-center">
                 <div>
                   <dd className="figure text-2xl font-semibold">{properties.length}</dd>
-                  <dt className="mt-0.5 text-xs text-primary-foreground/70">stays listed</dt>
+                  <dt className="mt-0.5 text-xs text-primary-foreground/80">stays listed</dt>
                 </div>
                 <div>
                   <dd className="figure text-2xl font-semibold">{verifiedCount}</dd>
-                  <dt className="mt-0.5 text-xs text-primary-foreground/70">physically verified</dt>
+                  <dt className="mt-0.5 text-xs text-primary-foreground/80">physically verified</dt>
                 </div>
                 <div>
                   <dd className="figure text-2xl font-semibold">{formatINR(minPrice)}</dd>
-                  <dt className="mt-0.5 text-xs text-primary-foreground/70">from, per month</dt>
+                  <dt className="mt-0.5 text-xs text-primary-foreground/80">from, per month</dt>
                 </div>
               </dl>
             )}
@@ -487,7 +487,7 @@ export default function HomePage() {
             <h2 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
               The room matters. So does the roommate.
             </h2>
-            <p className="mt-3 leading-relaxed text-primary-foreground/85">
+            <p className="mt-3 max-w-[65ch] leading-relaxed text-primary-foreground/85">
               Answer six questions — budget, sleep, food, study habits,
               cleanliness, guests — and see a compatibility score for every
               student looking for a roommate, with the working shown factor by

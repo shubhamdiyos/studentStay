@@ -37,7 +37,7 @@ export default function Footer() {
                 StudentStay<span className="text-accent">.</span>
               </span>
             </Link>
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-primary-foreground/75">
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-primary-foreground/85">
               PGs, hostels, rooms and flats around {homeHub.name},{' '}
               {homeHub.city} — every listing scored by a ranking engine whose
               workings are published, not hidden. New campus hubs open as
@@ -50,7 +50,7 @@ export default function Footer() {
               <ul className="mt-3.5 space-y-2.5 text-sm">
                 {col.links.map(link => (
                   <li key={link.href + link.label}>
-                    <Link href={link.href} className="text-primary-foreground/70 transition-colors hover:text-primary-foreground">
+                    <Link href={link.href} className="text-primary-foreground/80 [text-wrap:pretty] transition-colors hover:text-primary-foreground">
                       {link.label}
                     </Link>
                   </li>
@@ -63,7 +63,7 @@ export default function Footer() {
             <ul className="mt-3.5 space-y-2.5 text-sm">
               {HUBS.map(hub => (
                 <li key={hub.slug}>
-                  <Link href={`/hubs/${hub.slug}`} className="text-primary-foreground/70 transition-colors hover:text-primary-foreground">
+                  <Link href={`/hubs/${hub.slug}`} className="text-primary-foreground/80 [text-wrap:pretty] transition-colors hover:text-primary-foreground">
                     {hub.name} · {hubRegionLabel(hub)}
                   </Link>
                 </li>
@@ -71,7 +71,7 @@ export default function Footer() {
             </ul>
           </nav>
         </div>
-        <div className="mt-12 flex flex-col gap-2 border-t border-dashed border-primary-foreground/25 pt-6 text-xs text-primary-foreground/65 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-12 flex flex-col gap-2 border-t border-dashed border-primary-foreground/25 pt-6 text-xs text-primary-foreground/80 sm:flex-row sm:items-center sm:justify-between">
           <p>&copy; {new Date().getFullYear()} StudentStay. Built as an MCA capstone project — method and evaluation published in the repository.</p>
           <p>Seed dataset for demonstration — listings are illustrative, not live offers.</p>
         </div>
