@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import AISearchBar from '@/components/search/AISearchBar';
 import PropertyList from '@/components/properties/PropertyList';
-import AdvancedFilters from '@/components/home/AdvancedFilters';
+import AdvancedFilters, { type FacetCounts } from '@/components/home/AdvancedFilters';
 import TestimonialCard from '@/components/home/TestimonialCard';
 import AIAssistantBubble from '@/components/home/AIAssistantBubble';
 import CompareTray from '@/components/properties/CompareTray';
@@ -137,6 +137,26 @@ export default function HomePage() {
     [browseBase, filters],
   );
 
+  /* Facet counts + the price distribution are computed against the
+   * unfiltered base set in scope, so the filter rail can say what each
+   * facet would keep — never against the already-filtered result. */
+  const facetCounts = useMemo<FacetCounts>(() => {
+    const counts: FacetCounts = {
+      types: {}, genders: {}, furnishing: {}, amenities: {}, verified: 0, nearTransit: 0,
+    };
+    for (const p of browseBase) {
+      counts.types[p.type] = (counts.types[p.type] ?? 0) + 1;
+      counts.genders[p.gender] = (counts.genders[p.gender] ?? 0) + 1;
+      counts.furnishing[p.furnishing] = (counts.furnishing[p.furnishing] ?? 0) + 1;
+      for (const a of p.amenities) counts.amenities[a] = (counts.amenities[a] ?? 0) + 1;
+      if (p.verified) counts.verified += 1;
+      if (p.nearestTransit && p.nearestTransit.distanceKm <= 1.5) counts.nearTransit += 1;
+    }
+    return counts;
+  }, [browseBase]);
+
+  const browsePrices = useMemo(() => browseBase.map(p => p.price), [browseBase]);
+
   const browseCards = useMemo<PropertyCardData[]>(() => {
     if (filters.sort === 'recommended') {
       const ranked = rankProperties(browseFiltered, {
@@ -197,95 +217,119 @@ export default function HomePage() {
   const verifiedCount = properties.filter(p => p.verified).length;
   const minPrice = properties.length ? Math.min(...properties.map(p => p.price)) : 0;
 
+  const searchSamples = [
+    `Try "girls PG under ${formatHubMoney(8000, hubSlug)} with laundry near campus"`,
+    'Try "quiet single room with a study desk"',
+    `Try "AC flat with parking under ${formatHubMoney(15000, hubSlug)}"`,
+    'Try "hostel with food and gym within 2 km"',
+  ];
+
   return (
-    <div className="container mx-auto px-4">
+    <div>
       {/* ---------------------------------------------------------- Hero */}
-      <header className="mx-auto max-w-3xl pb-4 pt-14 text-center md:pt-20">
-        <h1 className="rise font-display text-[2.6rem] font-semibold leading-[1.08] tracking-tight text-foreground sm:text-6xl">
-          Find a room near {hub.name} that <em className="italic">feels like yours</em>.
-        </h1>
-        <p className="rise rise-1 mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-          Every PG, hostel, room and flat around {hub.city}, ranked by a
-          scoring engine whose weights are published on this page — not a
-          black box, and never a random number.
-        </p>
-        <div className="rise rise-2 mt-6 flex flex-wrap items-center justify-center gap-2">
-          {loading ? (
-            <span className="chip figure">Loading the board…</span>
-          ) : (
-            <>
-              <span className="chip figure">{properties.length} stays listed</span>
-              <span className="chip figure">{verifiedCount} physically verified</span>
-              <span className="chip figure">from {formatINR(minPrice)}/month</span>
-            </>
-          )}
-        </div>
-      </header>
+      <section className="bg-primary text-primary-foreground">
+        <div className="container mx-auto px-4 pb-12 pt-14 md:pb-16 md:pt-20">
+          <header className="mx-auto max-w-3xl text-center">
+            <h1 className="display-hero rise text-primary-foreground">
+              Find a room near {hub.name} that feels like yours.
+            </h1>
+            <p className="lede-on-pine rise rise-1 mx-auto mt-5 text-lg">
+              Every PG, hostel, room and flat around {hub.city}, ranked by a
+              scoring engine whose weights are published on this page — not a
+              black box, and never a random number.
+            </p>
+          </header>
 
-      {/* ------------------------------------------------- Hub switcher */}
-      <div className="rise rise-2 mx-auto mb-2 max-w-3xl">
-        <div className="flex flex-wrap items-center justify-center gap-2" role="tablist" aria-label="Choose your campus hub">
-          {HUBS.map(h => (
-            <button
-              key={h.slug}
-              type="button"
-              role="tab"
-              aria-selected={hubSlug === h.slug}
-              onClick={() => { setHubSlug(h.slug); setSearch(null); setAreaFilter(null); }}
-              className={hubSlug === h.slug
-                ? 'chip border-primary bg-primary text-primary-foreground'
-                : 'chip transition-colors hover:border-primary hover:text-primary'}
-            >
-              {h.name} · {hubCounts.get(h.slug) ?? 0}
-            </button>
-          ))}
-        </div>
-        <p className="mt-2 text-center text-xs text-muted-foreground">
-          {hubRegionLabel(hub)} · prices in {hub.currency} ·{' '}
-          <Link href={`/hubs/${hub.slug}`} className="font-medium text-primary hover:underline">
-            Open the {hub.name} hub page
-          </Link>
-        </p>
-      </div>
+          {/* Hub switcher — geography lives here, nowhere else. */}
+          <div className="rise rise-2 mx-auto mt-9 max-w-3xl">
+            <div className="flex flex-wrap items-center justify-center gap-2" role="tablist" aria-label="Choose your campus hub">
+              {HUBS.map(h => (
+                <button
+                  key={h.slug}
+                  type="button"
+                  role="tab"
+                  aria-selected={hubSlug === h.slug}
+                  onClick={() => { setHubSlug(h.slug); setSearch(null); setAreaFilter(null); }}
+                  className={hubSlug === h.slug
+                    ? 'inline-flex items-center gap-1.5 rounded-full border border-transparent bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground'
+                    : 'chip-on-pine px-3 py-1.5 transition-colors hover:border-primary-foreground/70'}
+                >
+                  {h.name} · <span className="figure">{hubCounts.get(h.slug) ?? 0}</span>
+                </button>
+              ))}
+            </div>
+            <p className="mt-3 text-center text-xs text-primary-foreground/70">
+              {hubRegionLabel(hub)} · prices in {hub.currency} ·{' '}
+              <Link href={`/hubs/${hub.slug}`} className="font-medium text-primary-foreground underline-offset-2 hover:underline">
+                Open the {hub.name} hub page
+              </Link>
+            </p>
+          </div>
 
-      {/* -------------------------------------------------------- Search */}
-      <div className="rise rise-3 mx-auto mb-6 max-w-3xl">
-        <AISearchBar
-          onSearchStart={() => setIsSearching(true)}
-          onSearch={q => void runSearch(q)}
-        />
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
-            Popular
-          </span>
-          {PRESETS.map(preset => (
-            <button
-              key={preset.label}
-              type="button"
-              onClick={() => void runSearch(preset.query)}
-              className="chip transition-colors hover:border-primary hover:text-primary"
-            >
-              {preset.label}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => {
-              setFilters({ ...DEFAULT_FILTERS, verifiedOnly: true });
-              document.getElementById('browse')?.scrollIntoView({ behavior: 'smooth' });
-            }}
-            className="chip transition-colors hover:border-primary hover:text-primary"
-          >
-            <BadgeCheck className="h-3.5 w-3.5 text-primary" /> Verified only
-          </button>
-        </div>
-      </div>
+          {/* Search — the hero's working centre. */}
+          <div className="rise rise-3 mx-auto mt-7 max-w-3xl">
+            <AISearchBar
+              onSearchStart={() => setIsSearching(true)}
+              onSearch={q => void runSearch(q)}
+              samples={searchSamples}
+            />
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium uppercase tracking-[0.08em] text-primary-foreground/65">
+                Popular
+              </span>
+              {PRESETS.map(preset => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => void runSearch(preset.query)}
+                  className="chip-on-pine px-3 py-1.5 transition-colors hover:border-primary-foreground/70"
+                >
+                  {preset.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setFilters({ ...DEFAULT_FILTERS, verifiedOnly: true });
+                  document.getElementById('browse')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="chip-on-pine px-3 py-1.5 transition-colors hover:border-primary-foreground/70"
+              >
+                <BadgeCheck className="h-3.5 w-3.5 text-accent" /> Verified only
+              </button>
+            </div>
+          </div>
 
+          {/* The board's vital figures, as a ledger row. */}
+          <div className="mx-auto mt-11 max-w-3xl border-t border-dashed border-primary-foreground/25 pt-5">
+            {loading ? (
+              <p className="figure text-center text-sm text-primary-foreground/75">Loading the board…</p>
+            ) : (
+              <dl className="flex flex-wrap items-baseline justify-center gap-x-10 gap-y-3 text-center">
+                <div>
+                  <dd className="figure text-2xl font-semibold">{properties.length}</dd>
+                  <dt className="mt-0.5 text-xs text-primary-foreground/70">stays listed</dt>
+                </div>
+                <div>
+                  <dd className="figure text-2xl font-semibold">{verifiedCount}</dd>
+                  <dt className="mt-0.5 text-xs text-primary-foreground/70">physically verified</dt>
+                </div>
+                <div>
+                  <dd className="figure text-2xl font-semibold">{formatINR(minPrice)}</dd>
+                  <dt className="mt-0.5 text-xs text-primary-foreground/70">from, per month</dt>
+                </div>
+              </dl>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <div className="container mx-auto px-4">
       {/* ------------------------------------------------- Search results */}
       <div ref={resultsRef} className="scroll-mt-24">
         {isSearching && (
           <section className="mx-auto max-w-3xl py-10 text-center" aria-live="polite">
-            <p className="font-display text-2xl italic text-muted-foreground">
+            <p className="font-display text-2xl text-muted-foreground">
               Reading your words, weighing every stay…
             </p>
           </section>
@@ -335,7 +379,7 @@ export default function HomePage() {
       </div>
 
       {/* ------------------------------------------------- Recommended */}
-      <section className="py-10 md:py-14">
+      <section className="py-14 md:py-20">
         <h2 className="section-title">Recommended for a typical student budget</h2>
         <p className="section-lede mt-2">
           Ranked for a budget of {formatINR(DEFAULT_PROFILE.budgetMax)} a month
@@ -351,7 +395,7 @@ export default function HomePage() {
         </div>
 
         {/* How the score works — a ruled table, not a black box. */}
-        <div className="mt-10 overflow-hidden rounded-lg border border-border bg-card">
+        <div className="sheet mt-10 overflow-hidden">
           <div className="border-b border-border px-5 py-4 sm:px-6">
             <h3 className="flex items-center gap-2 font-display text-xl font-semibold">
               <Sparkles className="h-5 w-5 text-accent" /> How the match score works
@@ -383,52 +427,62 @@ export default function HomePage() {
       </section>
 
       {/* -------------------------------------------------------- Browse */}
-      <section id="browse" className="scroll-mt-24 py-10 md:py-14">
+      <section id="browse" className="scroll-mt-24 py-14 md:py-20">
         <h2 className="section-title">Browse every stay</h2>
         <p className="section-lede mt-2">
           The full noticeboard. Filters apply instantly and the recommended
           order always comes from the same engine.
         </p>
 
-        <div className="mt-8">
-          <AdvancedFilters filters={filters} onChange={setFilters} resultCount={browseFiltered.length} />
+        <div className="mt-8 lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-8">
+          <div className="sheet p-5 sm:p-6 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7.5rem)] lg:overflow-y-auto">
+            <AdvancedFilters
+              layout="rail"
+              filters={filters}
+              onChange={setFilters}
+              resultCount={browseFiltered.length}
+              counts={facetCounts}
+              prices={browsePrices}
+            />
+          </div>
+
+          <div className="mt-6 lg:mt-0">
+            {areaFilter && (
+              <div className="mb-5 flex items-center gap-2">
+                <Badge className="bg-primary text-primary-foreground">
+                  <MapPin className="mr-1 h-3.5 w-3.5" /> Area: {areaFilter}
+                </Badge>
+                <Button variant="ghost" size="sm" onClick={() => setAreaFilter(null)}>
+                  <X className="mr-1 h-3.5 w-3.5" /> Clear area
+                </Button>
+              </div>
+            )}
+
+            {loading ? (
+              <p className="text-muted-foreground">Loading the board…</p>
+            ) : browseCards.length > 0 ? (
+              <PropertyList properties={browseCards} variant="rail" />
+            ) : (
+              <div className="flex flex-col items-center rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center">
+                <BedDouble className="h-10 w-10 text-muted-foreground" />
+                <p className="mt-3 font-medium">No stays match those filters</p>
+                <p className="mt-1 max-w-md text-sm text-muted-foreground">
+                  Try widening the budget or removing a must-have amenity — the
+                  dataset is honest, so empty means empty.
+                </p>
+                <Button className="mt-5" variant="outline" onClick={() => { setFilters(DEFAULT_FILTERS); setAreaFilter(null); }}>
+                  Reset all filters
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
-
-        {areaFilter && (
-          <div className="mt-5 flex items-center gap-2">
-            <Badge className="bg-primary text-primary-foreground">
-              <MapPin className="mr-1 h-3.5 w-3.5" /> Area: {areaFilter}
-            </Badge>
-            <Button variant="ghost" size="sm" onClick={() => setAreaFilter(null)}>
-              <X className="mr-1 h-3.5 w-3.5" /> Clear area
-            </Button>
-          </div>
-        )}
-
-        {loading ? (
-          <p className="mt-8 text-muted-foreground">Loading the board…</p>
-        ) : browseCards.length > 0 ? (
-          <div className="mt-8">
-            <PropertyList properties={browseCards} />
-          </div>
-        ) : (
-          <div className="mt-8 flex flex-col items-center rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center">
-            <BedDouble className="h-10 w-10 text-muted-foreground" />
-            <p className="mt-3 font-medium">No stays match those filters</p>
-            <p className="mt-1 max-w-md text-sm text-muted-foreground">
-              Try widening the budget or removing a must-have amenity — the
-              dataset is honest, so empty means empty.
-            </p>
-            <Button className="mt-5" variant="outline" onClick={() => { setFilters(DEFAULT_FILTERS); setAreaFilter(null); }}>
-              Reset all filters
-            </Button>
-          </div>
-        )}
       </section>
+      </div>
 
       {/* ---------------------------------------------------- Roommates */}
-      <section className="py-10 md:py-14">
-        <div className="overflow-hidden rounded-lg bg-primary px-6 py-10 text-primary-foreground sm:px-10">
+      <section className="bg-primary text-primary-foreground">
+        <div className="container mx-auto px-4 py-14 md:py-20">
           <div className="max-w-2xl">
             <h2 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
               The room matters. So does the roommate.
@@ -451,8 +505,10 @@ export default function HomePage() {
         </div>
       </section>
 
+      <div className="container mx-auto px-4">
+
       {/* ------------------------------------------------- Neighbourhoods */}
-      <section className="py-10 md:py-14">
+      <section className="py-14 md:py-20">
         <h2 className="section-title">Neighbourhoods around campus</h2>
         <p className="section-lede mt-2">
           Counted from the listings themselves. Pick one to narrow the board.
@@ -490,7 +546,7 @@ export default function HomePage() {
       )}
 
       {/* --------------------------------------------------- Testimonials */}
-      <section className="py-10 md:py-16">
+      <section className="py-14 md:py-20">
         <h2 className="section-title text-center">What students say</h2>
         <p className="section-lede mx-auto mt-2 text-center">
           From the noticeboard generation — students who found their rooms
@@ -518,9 +574,10 @@ export default function HomePage() {
         </div>
         <p className="mt-8 flex items-center justify-center gap-2 text-center text-sm text-muted-foreground">
           <UsersRound className="h-4 w-4" />
-          Built as an MCA capstone at Sharda University — method and evaluation published in the repository.
+          Built as an MCA capstone project — the method and evaluation are published in the repository, and every score on this page can be recomputed by hand.
         </p>
       </section>
+      </div>
 
       <AIAssistantBubble />
       <CompareTray />
