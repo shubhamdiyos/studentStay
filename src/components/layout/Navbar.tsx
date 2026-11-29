@@ -2,7 +2,7 @@
 "use client";
 
 import Link from 'next/link';
-import { Menu, Home, MapPin, MessageSquare, LogIn, Building2, Heart, LogOut, UserCircle, UsersRound, Scale } from 'lucide-react';
+import { Menu, Home, MapPin, MessageSquare, LogIn, Building2, Heart, LogOut, UserCircle, UsersRound, Scale, LayoutDashboard, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger, SheetClose } from '@/components/ui/sheet'; // Added SheetClose
 import { ThemeToggle } from './ThemeToggle';
@@ -202,6 +202,18 @@ export default function Navbar() {
                     <UserCircle className="mr-2 h-4 w-4" />
                     <span>Profile</span>
                   </DropdownMenuItem>
+                  {(user.role === 'host' || user.role === 'admin') && (
+                    <DropdownMenuItem onClick={() => router.push('/host')}>
+                      <LayoutDashboard className="mr-2 h-4 w-4" />
+                      <span>Host dashboard</span>
+                    </DropdownMenuItem>
+                  )}
+                  {user.role === 'admin' && (
+                    <DropdownMenuItem onClick={() => router.push('/admin')}>
+                      <ShieldCheck className="mr-2 h-4 w-4" />
+                      <span>Admin console</span>
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
                     <LogOut className="mr-2 h-4 w-4" />
@@ -248,6 +260,38 @@ export default function Navbar() {
                       </Link>
                    </SheetClose>
                 ))}
+                 {user && (user.role === 'host' || user.role === 'admin') && (
+                   <SheetClose asChild>
+                      <Link
+                        href="/host"
+                        className={cn(
+                          "flex items-center gap-4 px-2.5 transition-colors hover:text-primary rounded-md py-2",
+                          pathname === "/host"
+                            ? "text-primary bg-primary/10 font-semibold"
+                            : "text-muted-foreground hover:bg-foreground/5"
+                        )}
+                      >
+                        <LayoutDashboard className="h-5 w-5" />
+                        Host dashboard
+                      </Link>
+                   </SheetClose>
+                 )}
+                 {user && user.role === 'admin' && (
+                   <SheetClose asChild>
+                      <Link
+                        href="/admin"
+                        className={cn(
+                          "flex items-center gap-4 px-2.5 transition-colors hover:text-primary rounded-md py-2",
+                          pathname === "/admin"
+                            ? "text-primary bg-primary/10 font-semibold"
+                            : "text-muted-foreground hover:bg-foreground/5"
+                        )}
+                      >
+                        <ShieldCheck className="h-5 w-5" />
+                        Admin console
+                      </Link>
+                   </SheetClose>
+                 )}
                  <Separator className="my-2 bg-border/50"/>
                  {/* Render mobile auth buttons */}
                  <SheetClose asChild>

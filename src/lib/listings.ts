@@ -42,6 +42,8 @@ export interface ListingDoc {
   price: number;
   deposit?: number;
   billsIncluded?: boolean;
+  bedsAvailable?: number;
+  moveInFrom?: string;
   amenities: string[];
   area: string;
   location: { lat: number; lng: number; geohash?: string };
@@ -53,7 +55,10 @@ export interface ListingDoc {
   hostSince?: number;
   ratingAvg: number;
   ratingCount: number;
+  ratingSum?: number;
   verified: boolean;
+  reportCount?: number;
+  rejectionReason?: string;
 }
 
 export function listingDocToProperty(id: string, d: ListingDoc): Property {
@@ -76,6 +81,10 @@ export function listingDocToProperty(id: string, d: ListingDoc): Property {
     gender: d.gender,
     furnishing: d.furnishing,
     distanceToCampusKm: d.distanceKm,
+    deposit: d.deposit,
+    billsIncluded: d.billsIncluded,
+    bedsAvailable: d.bedsAvailable,
+    moveInFrom: d.moveInFrom,
     verified: d.verified ?? false,
     rating: d.ratingAvg ?? 0,
     reviewsCount: d.ratingCount ?? 0,

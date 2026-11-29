@@ -4,8 +4,6 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { useCatalogue } from '@/hooks/useCatalogue';
-import { getListingReviews } from '@/lib/listings';
-import type { PropertyReview } from '@/lib/types';
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,11 +15,12 @@ import {
   MapPin,
   MessageSquare,
   Scale,
-  Star,
 } from 'lucide-react';
 import Link from 'next/link';
 import EnquiryForm from '@/components/enquiry/EnquiryForm';
 import PropertyList from '@/components/properties/PropertyList';
+import ReportListingButton from '@/components/properties/ReportListingButton';
+import ReviewSection from '@/components/properties/ReviewSection';
 import { amenityIcons } from '@/components/properties/amenityIcons';
 import { rankProperties, scoreProperty } from '@/lib/ranking';
 import {
@@ -58,24 +57,13 @@ export default function PropertyDetailPage() {
   const [activePhoto, setActivePhoto] = useState(0);
   const [isFavorite, setIsFavorite] = useState(false);
   const [inCompare, setInCompare] = useState(false);
-  const [reviews, setReviews] = useState<PropertyReview[]>([]);
 
   /* The catalogue: seed dataset in demo mode, published Firestore
-   * listings when configured. Reviews live in their own subcollection,
-   * so they load separately (seed reviews in demo mode). */
+   * listings when configured. Reviews live in their own subcollection
+   * and are handled by ReviewSection (live subscription in live mode,
+   * seed reviews in demo mode). */
   const { properties, loading } = useCatalogue();
   const property = properties.find(p => p.id === propertyId);
-
-  useEffect(() => {
-    if (!property) return;
-    let live = true;
-    void getListingReviews(property.id).then(fetched => {
-      if (live) setReviews(fetched);
-    });
-    return () => {
-      live = false;
-    };
-  }, [property]);
 
   useEffect(() => {
     if (!property) return;
@@ -153,9 +141,24 @@ export default function PropertyDetailPage() {
 
   const figures: Array<{ label: string; value: string }> = [
     { label: 'Rent', value: `${formatINR(property.price)}/mo` },
+    ...(property.deposit !== undefined
+      ? [{ label: 'Deposit', value: formatINR(property.deposit) }]
+      : []),
+    ...(property.billsIncluded !== undefined
+      ? [{ label: 'Bills', value: property.billsIncluded ? 'Included in rent' : 'Charged separately' }]
+      : []),
     { label: 'From campus', value: `${property.distanceToCampusKm.toFixed(2)} km` },
     { label: 'Rating', value: `${property.rating.toFixed(1)} · ${property.reviewsCount} reviews` },
     { label: 'Sharing', value: property.occupancy === 1 ? 'Single' : `${property.occupancy} students` },
+    ...(property.bedsAvailable !== undefined
+      ? [{
+          label: 'Beds free',
+          value: property.bedsAvailable === 0 ? 'Full right now' : String(property.bedsAvailable),
+        }]
+      : []),
+    ...(property.moveInFrom
+      ? [{ label: 'Move in', value: property.moveInFrom }]
+      : []),
     { label: 'Furnishing', value: property.furnishing },
     { label: 'For', value: property.gender },
   ];
@@ -246,37 +249,9 @@ export default function PropertyDetailPage() {
             </div>
           </div>
 
-          {/* Reviews */}
-          {reviews.length > 0 && (
-            <div className="mt-8">
-              <h2 className="font-display text-2xl font-semibold">
-                Resident reviews
-              </h2>
-              <div className="mt-4 space-y-4">
-                {reviews.map((review, i) => (
-                  <figure key={i} className="rounded-lg border border-border bg-card p-5">
-                    <div className="flex items-center gap-1" aria-label={`${review.rating} out of 5 stars`}>
-                      {Array.from({ length: 5 }).map((_, s) => (
-                        <Star
-                          key={s}
-                          className={cn(
-                            'h-4 w-4',
-                            s < review.rating ? 'fill-accent stroke-accent' : 'stroke-border',
-                          )}
-                        />
-                      ))}
-                    </div>
-                    <blockquote className="mt-2.5 leading-relaxed text-foreground">
-                      {review.text}
-                    </blockquote>
-                    <figcaption className="mt-2.5 text-sm text-muted-foreground">
-                      {review.author} · {review.program} · {review.date}
-                    </figcaption>
-                  </figure>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* Reviews — live subcollection (or seed reviews in demo mode),
+              with the signed-in user's own review form. */}
+          <ReviewSection propertyId={property.id} propertyTitle={property.title} />
         </div>
 
         {/* Sidebar: figures, score, host, actions */}
@@ -364,6 +339,13 @@ export default function PropertyDetailPage() {
                   {inCompare ? 'In compare tray' : 'Compare'}
                 </Button>
               </div>
+              <div className="flex justify-center pt-1">
+                <ReportListingButton
+                  propertyId={property.id}
+                  propertyTitle={property.title}
+                  propertyPrice={property.price}
+                />
+              </div>
             </div>
           </div>
         </aside>
@@ -385,6 +367,8 @@ export default function PropertyDetailPage() {
         onOpenChange={setIsEnquiryFormOpen}
         propertyId={property.id}
         propertyTitle={property.title}
+        propertyPrice={property.price}
+        propertyPhoto={property.photos[0]}
         onSuccess={() => { setIsEnquiryFormOpen(false); router.push('/chat'); }}
       />
     </div>

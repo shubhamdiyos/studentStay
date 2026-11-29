@@ -128,6 +128,8 @@ service cloud.firestore {
         && d.distanceKm is number && d.distanceKm >= 0 && d.distanceKm <= 100
         && (!('deposit' in d) || (d.deposit is number && d.deposit >= 0 && d.deposit <= 500000))
         && (!('billsIncluded' in d) || d.billsIncluded is bool)
+        && (!('bedsAvailable' in d) || (d.bedsAvailable is int && d.bedsAvailable >= 0 && d.bedsAvailable <= 500))
+        && (!('moveInFrom' in d) || (d.moveInFrom is string && d.moveInFrom.size() <= 40))
         && d.hostDisplayName is string && d.hostDisplayName.size() <= 80;
     }
 
@@ -142,7 +144,8 @@ service cloud.firestore {
 
     function hostEditableKeys() {
       return ['title', 'description', 'type', 'gender', 'furnishing', 'occupancy',
-        'price', 'deposit', 'billsIncluded', 'amenities', 'area', 'location',
+        'price', 'deposit', 'billsIncluded', 'bedsAvailable', 'moveInFrom',
+        'amenities', 'area', 'location',
         'distanceKm', 'photos', 'hostDisplayName', 'hostAvatarUrl', 'hostRole',
         'hostSince', 'status', 'updatedAt'];
     }
@@ -180,6 +183,54 @@ service cloud.firestore {
         && hostTransitionOk();
     }
 
+    // The review-aggregate write path (Phase 2). ARCHITECTURE_V2 §5.3:
+    // review writes recompute ratingAvg / ratingCount transactionally and
+    // "a client cannot write the aggregate fields directly". This branch
+    // is that transaction's listing side: the ONLY fields that may move
+    // are the three aggregates, and they must move by exactly the delta
+    // of the caller's own review document (read with getAfter(), so the
+    // check covers the review write travelling in the same transaction /
+    // batch). ratingAvg must be the true mean of the post-write sum and
+    // count, to one decimal place (the precision the UI displays), so a
+    // caller cannot inflate a rating beyond their own review's weight.
+    // [count, sum] contributed by the review at path p, before / after the
+    // write being evaluated. Kept as helpers returning lists: a possibly-
+    // null document variable fails the rules type check, and a function
+    // may declare at most 10 variables.
+    function reviewDeltaBefore(p) {
+      return exists(p) && get(p).data.status == 'published'
+        ? [1, get(p).data.rating]
+        : [0, 0];
+    }
+
+    function reviewDeltaAfter(p) {
+      return existsAfter(p) && getAfter(p).data.status == 'published'
+        ? [1, getAfter(p).data.rating]
+        : [0, 0];
+    }
+
+    function reviewAggregateUpdate(listingId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let p = /databases/$(database)/documents/listings/$(listingId)/reviews/$(uid());
+      let dB = reviewDeltaBefore(p);
+      let dA = reviewDeltaAfter(p);
+      let sumB = before.get('ratingSum', 0);
+      let sumA = after.get('ratingSum', 0);
+      return after.diff(before).affectedKeys()
+          .hasOnly(['ratingAvg', 'ratingCount', 'ratingSum'])
+        && after.hostId == before.hostId
+        && after.status == before.status
+        && after.updatedAt == before.updatedAt
+        && after.createdAt == before.createdAt
+        && after.ratingCount == before.ratingCount + (dA[0] - dB[0])
+        && sumA == sumB + (dA[1] - dB[1])
+        && (after.ratingCount > 0
+          ? math.abs(after.ratingAvg * after.ratingCount - sumA)
+              < 0.051 * after.ratingCount
+          : (after.ratingAvg == 0 && sumA == 0));
+    }
+
     match /listings/{listingId} {
       // Public reads match published listings only; a listing is otherwise
       // visible to its host and to admins. For list queries Firestore
@@ -206,7 +257,10 @@ service cloud.firestore {
         || (isAdmin()
           && request.resource.data.hostId == resource.data.hostId
           && request.resource.data.updatedAt == request.time
-          && validListingShape(request.resource.data));
+          && validListingShape(request.resource.data))
+        // A review author adjusting the aggregates by exactly their own
+        // review's delta, in the same transaction as the review write.
+        || (signedIn() && reviewAggregateUpdate(listingId));
 
       allow delete: if isAdmin()
         || (signedIn() && resource.data.hostId == uid()
@@ -271,8 +325,9 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time;
 
         // Authors may edit for 7 days (aggregates adjust in the same
-        // transaction client-side; the delta is validated in Phase 4
-        // actions). Admins may only flip status (moderation).
+        // transaction client-side; the delta is validated by the
+        // reviewAggregateUpdate branch on the listing document itself).
+        // Admins may only flip status (moderation).
         allow update: if (signedIn() && authorUid == uid()
             && request.time < resource.data.createdAt + duration.value(7, 'd')
             && request.resource.data.diff(resource.data).affectedKeys()
@@ -346,17 +401,40 @@ service cloud.firestore {
             && (parentEnquiry().studentId == uid() || parentEnquiry().hostId == uid());
         }
 
+        function validTextMessage(d) {
+          return d.kind == 'text'
+            && d.text is string
+            && d.text.size() >= 1
+            && d.text.size() <= 2000
+            && d.createdAt == request.time;
+        }
+
+        // The one client-writable 'system' message: a participant sharing
+        // their OWN phone number inside the thread (ARCHITECTURE_V2 §3 —
+        // numbers stay masked until an explicit in-thread share). The
+        // number must equal the one on the sender's user document, where
+        // phone numbers live and only there (THREAT_MODEL Flow 3), so a
+        // client cannot post someone else's number or an invented one.
+        function validPhoneShare(d) {
+          return d.kind == 'system'
+            && d.systemKind == 'phone_share'
+            && d.phone is string
+            && d.phone.size() >= 5 && d.phone.size() <= 20
+            && d.phone == get(/databases/$(database)/documents/users/$(uid())).data.phone
+            && d.text is string
+            && d.text.size() >= 1 && d.text.size() <= 200
+            && d.createdAt == request.time;
+        }
+
         allow get, list: if isThreadParticipant();
 
-        // Clients may only write plain text messages as themselves;
-        // 'system' messages are written by server actions (Phase 5).
+        // Clients may only write plain text messages as themselves, plus
+        // the phone-share system message above. All other 'system'
+        // messages are written by server actions.
         allow create: if isThreadParticipant()
           && request.resource.data.senderId == uid()
-          && request.resource.data.kind == 'text'
-          && request.resource.data.text is string
-          && request.resource.data.text.size() >= 1
-          && request.resource.data.text.size() <= 2000
-          && request.resource.data.createdAt == request.time;
+          && (validTextMessage(request.resource.data)
+            || validPhoneShare(request.resource.data));
 
         allow update, delete: if false;
       }

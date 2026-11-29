@@ -10,7 +10,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test:rules": "vitest run tests/rules.test.ts"
+    "test:rules": "vitest run tests/rules.test.ts",
+    "test:smoke": "vitest run tests/smoke.test.ts"
   },
   "dependencies": {
     "@genkit-ai/googleai": "^1.8.0",
