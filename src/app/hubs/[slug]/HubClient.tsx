@@ -35,36 +35,44 @@ export default function HubClient({ slug }: { slug: string }) {
   };
 
   return (
-    <div className="container mx-auto px-4 py-10 md:py-14">
-      <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-        {hubRegionLabel(hub)} · {hub.timezone}
-      </p>
-      <h1 className="section-title mt-2">Student stays near {hub.name}</h1>
-      <p className="section-lede mt-2">
-        {listings.length > 0
-          ? `${listings.length} ${listings.length === 1 ? 'stay' : 'stays'} listed around ${hub.name}${minPrice !== null ? `, from ${formatHubMoney(minPrice, hub.slug)}/month` : ''}. Distances are measured from the hub centre; prices are shown in ${hub.currency}.`
-          : `Listings near ${hub.name} are opening soon. Join the waitlist and we will tell you the moment the first verified stays go live — we never invent listings to fill a page.`}
-      </p>
+    <div>
+      {/* Hub header — a pine band, like the home hero: the hub is a
+          place chapter of the same noticeboard. */}
+      <section className="bg-primary text-primary-foreground">
+        <div className="container mx-auto px-4 py-12 md:py-16">
+          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-primary-foreground/70">
+            {hubRegionLabel(hub)} · {hub.timezone}
+          </p>
+          <h1 className="display-hero mt-3 max-w-3xl text-primary-foreground">
+            Student stays near {hub.name}
+          </h1>
+          <p className="lede-on-pine mt-4">
+            {listings.length > 0
+              ? `${listings.length} ${listings.length === 1 ? 'stay' : 'stays'} listed around ${hub.name}${minPrice !== null ? `, from ${formatHubMoney(minPrice, hub.slug)}/month` : ''}. Distances are measured from the hub centre; prices are shown in ${hub.currency}.`
+              : `Listings near ${hub.name} are opening soon. Join the waitlist and we will tell you the moment the first verified stays go live — we never invent listings to fill a page.`}
+          </p>
+          <div className="mt-6 flex flex-wrap gap-2">
+            {hub.nearbyAreas.slice(0, 8).map(area => (
+              <span key={area} className="chip-on-pine px-3 py-1.5">
+                <MapPin className="mr-1 h-3.5 w-3.5 text-accent" /> {area}
+              </span>
+            ))}
+          </div>
+          {stations.length > 0 && (
+            <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-primary-foreground/80">
+              <span className="flex items-center gap-1.5 font-medium text-primary-foreground">
+                <TrainFront className="h-4 w-4 text-accent" /> {hub.transitLabel ? hub.transitLabel[0].toUpperCase() + hub.transitLabel.slice(1) : 'Transit'} stations:
+              </span>
+              {stations.slice(0, 5).map(s => (
+                <span key={s.name + s.line}>{s.name} ({s.line})</span>
+              ))}
+            </p>
+          )}
+        </div>
+      </section>
 
-      <div className="mt-6 flex flex-wrap gap-2">
-        {hub.nearbyAreas.slice(0, 8).map(area => (
-          <span key={area} className="chip">
-            <MapPin className="mr-1 h-3.5 w-3.5 text-primary" /> {area}
-          </span>
-        ))}
-      </div>
-      {stations.length > 0 && (
-        <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          <span className="flex items-center gap-1.5 font-medium text-foreground">
-            <TrainFront className="h-4 w-4 text-primary" /> {hub.transitLabel ? hub.transitLabel[0].toUpperCase() + hub.transitLabel.slice(1) : 'Transit'} stations:
-          </span>
-          {stations.slice(0, 5).map(s => (
-            <span key={s.name + s.line}>{s.name} ({s.line})</span>
-          ))}
-        </p>
-      )}
-
-      <div className="mt-9">
+      <div className="container mx-auto px-4 py-10 md:py-14">
+      <div>
         {loading ? (
           <p className="text-muted-foreground">Loading stays…</p>
         ) : listings.length > 0 ? (
@@ -94,6 +102,7 @@ export default function HubClient({ slug }: { slug: string }) {
             </Button>
           </div>
         )}
+      </div>
       </div>
     </div>
   );

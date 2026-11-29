@@ -19,7 +19,7 @@ export default function ProfilePage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [phone, setPhone] = useState("");
-  const [university, setUniversity] = useState("Sharda University");
+  const [university, setUniversity] = useState("");
   const [programme, setProgramme] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isUpgrading, setIsUpgrading] = useState(false);
@@ -159,7 +159,7 @@ export default function ProfilePage() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="university">University</Label>
-                <Input id="university" type="text" value={university} onChange={e => setUniversity(e.target.value)} className="bg-background" />
+                <Input id="university" type="text" value={university} onChange={e => setUniversity(e.target.value)} placeholder="Your university" className="bg-background" />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="programme">Programme</Label>

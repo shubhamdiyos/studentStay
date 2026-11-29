@@ -79,7 +79,7 @@ export default function HostDashboardPage() {
       <div className="container mx-auto max-w-xl px-4 py-16 text-center">
         <h1 className="section-title">Host on StudentStay</h1>
         <p className="section-lede mt-3">
-          List your PG, flat or hostel room in front of Sharda students. Sign in first —
+          List your PG, flat or hostel room in front of students at every campus hub. Sign in first —
           hosting starts from your account.
         </p>
         <Button asChild size="lg" className="mt-6">
@@ -97,7 +97,7 @@ export default function HostDashboardPage() {
         </span>
         <h1 className="section-title mt-5">Host on StudentStay</h1>
         <p className="section-lede mt-3">
-          Run a PG, rent out a flat, or manage hostel rooms near Sharda? Switch this account
+          Run a PG, rent out a flat, or manage hostel rooms near a campus hub? Switch this account
           to a host account and publish your first listing. Every listing is reviewed by our
           team before it goes live, and your exact address and phone stay private until you
           choose to share them in a chat.

@@ -23,7 +23,7 @@ interface InteractiveMapProps {
 
 const InteractiveMap: React.FC<InteractiveMapProps> = ({
   properties,
-  defaultCenter = { lat: 28.4733, lng: 77.4822 }, // Approx Sharda University
+  defaultCenter = { lat: 28.4733, lng: 77.4822 }, // Default hub centre (Sharda, Greater Noida)
   defaultZoom = 14,
 }) => {
   const [apiKey, setApiKey] = useState<string | undefined>(undefined);
